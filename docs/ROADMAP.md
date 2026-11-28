@@ -103,3 +103,7 @@ Native multiboot remains experimental until the relevant release gates are compl
 - Verified [read-only-core workflow run #46164875496](https://github.com/SilverCrow2323/rt-boot-manager/actions/runs/46164875496) on commit `7e974ed`.
 - Passed: generated SGRUB profile validation, native frontend build, OS profile catalogue validation, unit tests, CLI exercise, muOS launcher/packaging syntax and the assertion that no profile enables write-capable boot operations.
 - Release gate still open: no physical H700 boot, partition transition or recovery test is claimed. Bootloader-writing and destructive profile actions remain disabled until a device recovery procedure is proven.
+
+## Evening hardening — 2026-11-28
+
+The release catalogue now has a regression case for malformed and out-of-range HTTPS ports. URL validation continues to require a clean HTTPS authority; no bootloader-writing capability is enabled. The updated read-only-core workflow must pass on this branch before this gate is considered complete.
