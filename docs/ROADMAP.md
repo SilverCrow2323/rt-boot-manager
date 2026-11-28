@@ -97,3 +97,9 @@ A profile may be marked **validated** only after:
 5. return to the known-good system is verified.
 
 Native multiboot remains experimental until the relevant release gates are complete.
+
+## Evening integration evidence — 2026-11-28
+
+- Verified [read-only-core workflow run #46164875496](https://github.com/SilverCrow2323/rt-boot-manager/actions/runs/46164875496) on commit `7e974ed`.
+- Passed: generated SGRUB profile validation, native frontend build, OS profile catalogue validation, unit tests, CLI exercise, muOS launcher/packaging syntax and the assertion that no profile enables write-capable boot operations.
+- Release gate still open: no physical H700 boot, partition transition or recovery test is claimed. Bootloader-writing and destructive profile actions remain disabled until a device recovery procedure is proven.
