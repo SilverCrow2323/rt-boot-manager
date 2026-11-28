@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 
 SHA256 = re.compile(r"^[0-9a-f]{64}$")
 
@@ -16,6 +18,66 @@ class ReleaseCatalogError(ValueError):
 
 def default_release_dir() -> Path:
     return Path(__file__).resolve().parents[2] / "catalog" / "releases"
+
+
+def _validate_https_url(value: Any, source: str, label: str) -> str:
+    if (
+        not isinstance(value, str)
+        or not value
+        or value != value.strip()
+        or any(ord(char) < 32 or ord(char) == 127 for char in value)
+    ):
+        raise ReleaseCatalogError(f"{source}: {label} must be a clean HTTPS URL")
+    try:
+        parsed = urlsplit(value)
+        hostname = parsed.hostname
+        # Accessing .port also forces urllib to reject malformed port syntax.
+        _ = parsed.port
+    except ValueError as exc:
+        raise ReleaseCatalogError(f"{source}: invalid {label}: {exc}") from exc
+    if (
+        parsed.scheme.lower() != "https"
+        or not hostname
+        or parsed.username is not None
+        or parsed.password is not None
+        or parsed.fragment
+    ):
+        raise ReleaseCatalogError(
+            f"{source}: {label} must use HTTPS with a host and no user-info or fragment"
+        )
+    return value
+
+
+def _iter_catalog_json(directory: Path):
+    """Yield regular JSON files without following symlinked catalog paths."""
+    if directory.is_symlink():
+        raise ReleaseCatalogError(f"{directory}: catalog directory must not be a symlink")
+    if not directory.is_dir():
+        return
+    base = directory.resolve()
+    for current, dirnames, filenames in os.walk(base, followlinks=False):
+        current_path = Path(current)
+        for dirname in dirnames:
+            candidate = current_path / dirname
+            if candidate.is_symlink():
+                raise ReleaseCatalogError(
+                    f"{candidate}: symlinked catalog directories are not allowed"
+                )
+        for filename in filenames:
+            path = current_path / filename
+            if path.suffix.lower() != ".json":
+                continue
+            if path.is_symlink() or not path.is_file():
+                raise ReleaseCatalogError(
+                    f"{path}: catalog entries must be regular files"
+                )
+            try:
+                path.resolve(strict=True).relative_to(base)
+            except (OSError, ValueError) as exc:
+                raise ReleaseCatalogError(
+                    f"{path}: catalog path escapes its configured directory"
+                ) from exc
+            yield path
 
 
 def validate_release_manifest(data: Any, source: str = "<memory>") -> dict[str, Any]:
@@ -33,8 +95,7 @@ def validate_release_manifest(data: Any, source: str = "<memory>") -> dict[str, 
         raise ReleaseCatalogError(f"{source}: invalid tag")
     if data["channel"] not in {"stable", "legacy", "beta", "nightly"}:
         raise ReleaseCatalogError(f"{source}: invalid channel")
-    if not isinstance(data["source"], str) or not data["source"].startswith("https://"):
-        raise ReleaseCatalogError(f"{source}: source must be HTTPS")
+    _validate_https_url(data["source"], source, "source")
     if data["installation_model"] not in {"full_image", "delta_update", "rootfs_bundle", "manual"}:
         raise ReleaseCatalogError(f"{source}: invalid installation_model")
     if not isinstance(data["validation"], dict):
@@ -87,7 +148,7 @@ def load_release_history(history_dir: Path | None = None) -> list[dict[str, Any]
         return []
     histories: list[dict[str, Any]] = []
     seen: set[str] = set()
-    for path in sorted(directory.rglob("*.json")):
+    for path in sorted(_iter_catalog_json(directory)):
         try:
             data = json.loads(path.read_text(encoding="utf-8"))
         except (OSError, json.JSONDecodeError) as exc:
@@ -97,8 +158,7 @@ def load_release_history(history_dir: Path | None = None) -> list[dict[str, Any]
         os_id = data.get("os_id")
         if not isinstance(os_id, str) or not os_id or os_id in seen:
             raise ReleaseCatalogError(f"{path}: invalid or duplicate history os_id")
-        if not isinstance(data.get("source"), str) or not data["source"].startswith("https://"):
-            raise ReleaseCatalogError(f"{path}: history source must be HTTPS")
+        _validate_https_url(data.get("source"), str(path), "history source")
         current = data.get("current")
         archived = data.get("archived")
         if not isinstance(current, dict) or not isinstance(current.get("tag"), str):
@@ -113,8 +173,7 @@ def load_release_history(history_dir: Path | None = None) -> list[dict[str, Any]
             page = entry.get("release_page")
             if not isinstance(tag, str) or not tag or tag in tags:
                 raise ReleaseCatalogError(f"{path}: invalid or duplicate archived release tag")
-            if not isinstance(page, str) or not page.startswith("https://"):
-                raise ReleaseCatalogError(f"{path}: archived release page must be HTTPS")
+            _validate_https_url(page, str(path), "archived release page")
             if entry.get("sha256") is not None and (
                 not isinstance(entry["sha256"], str) or not SHA256.fullmatch(entry["sha256"])
             ):
@@ -131,7 +190,7 @@ def load_release_manifests(release_dir: Path | None = None) -> list[dict[str, An
         return []
     manifests: list[dict[str, Any]] = []
     seen: set[tuple[str, str]] = set()
-    for path in sorted(directory.rglob("*.json")):
+    for path in sorted(_iter_catalog_json(directory)):
         try:
             data = json.loads(path.read_text(encoding="utf-8"))
         except (OSError, json.JSONDecodeError) as exc:
