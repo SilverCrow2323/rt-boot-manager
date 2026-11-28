@@ -106,4 +106,5 @@ Native multiboot remains experimental until the relevant release gates are compl
 
 ## Evening hardening — 2026-11-28
 
-The release catalogue now has a regression case for malformed and out-of-range HTTPS ports. URL validation continues to require a clean HTTPS authority; no bootloader-writing capability is enabled. The updated read-only-core workflow must pass on this branch before this gate is considered complete.
+- The catalogue URL suite now rejects malformed and out-of-range HTTPS ports. The `read-only-core` workflow passed on the updated branch. No H700 boot, partition transition or recovery test is implied; bootloader-writing actions remain disabled.
+- Workflow evidence: [#46181649632](https://github.com/SilverCrow2323/rt-boot-manager/actions/runs/46181649632).
