@@ -1,4 +1,7 @@
+import copy
+import json
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -25,8 +28,8 @@ class ProfileTests(unittest.TestCase):
             self.assertIs(profile["boot"]["write_capable"], False)
 
     def test_write_capability_is_rejected(self):
-        profile = dict(load_profiles(ROOT / "catalog" / "os")[0])
-        profile["boot"] = dict(profile["boot"], write_capable=True)
+        profile = copy.deepcopy(load_profiles(ROOT / "catalog" / "os")[0])
+        profile["boot"]["write_capable"] = True
         with self.assertRaises(CatalogError):
             validate_profile(profile)
 
@@ -42,6 +45,48 @@ class ProfileTests(unittest.TestCase):
         profile = next(p for p in load_profiles(ROOT / "catalog" / "os") if p["id"] == "minos")
         plan = make_plan(profile, {"device_id": "anbernic-rg35xx-h", "ram_type": "unknown", "panel_revision": "unknown"})
         self.assertEqual(plan["compatibility"], "disabled")
+
+    def test_release_source_rejects_userinfo_fragment_and_missing_host(self):
+        profile = copy.deepcopy(load_profiles(ROOT / "catalog" / "os")[0])
+        for url in (
+            "https://user:pass@example.com/releases",
+            "https://example.com/releases#download",
+            "https:///missing-host",
+            "https://example.com:bad/releases",
+        ):
+            with self.subTest(url=url):
+                profile["release"]["source"] = url
+                with self.assertRaises(CatalogError):
+                    validate_profile(profile)
+
+    def test_release_source_accepts_https_with_query(self):
+        profile = copy.deepcopy(load_profiles(ROOT / "catalog" / "os")[0])
+        profile["release"]["source"] = "https://example.com/releases?channel=stable"
+        self.assertIs(validate_profile(profile), profile)
+
+    def test_profile_catalog_rejects_symlinked_json_file(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td) / "catalog"
+            root.mkdir()
+            outside = Path(td) / "outside.json"
+            outside.write_text(json.dumps(load_profiles(ROOT / "catalog" / "os")[0]), encoding="utf-8")
+            link = root / "linked.json"
+            try:
+                link.symlink_to(outside)
+            except (OSError, NotImplementedError):
+                self.skipTest("symlinks are unavailable on this platform")
+            with self.assertRaises(CatalogError):
+                load_profiles(root)
+
+    def test_profile_catalog_rejects_symlinked_directory(self):
+        with tempfile.TemporaryDirectory() as td:
+            link = Path(td) / "catalog-link"
+            try:
+                link.symlink_to(ROOT / "catalog" / "os", target_is_directory=True)
+            except (OSError, NotImplementedError):
+                self.skipTest("symlinks are unavailable on this platform")
+            with self.assertRaises(CatalogError):
+                load_profiles(link)
 
 
 if __name__ == "__main__":
