@@ -46,6 +46,15 @@ class CatalogPathSafetyTests(unittest.TestCase):
                 with self.assertRaises(ReleaseCatalogError):
                     validate_release_manifest(manifest(source))
 
+    def test_release_source_rejects_malformed_or_out_of_range_ports(self):
+        for source in (
+            "https://example.org:invalid/releases",
+            "https://example.org:65536/releases",
+        ):
+            with self.subTest(source=source):
+                with self.assertRaises(ReleaseCatalogError):
+                    validate_release_manifest(manifest(source))
+
     def test_release_source_accepts_https_host_and_port(self):
         result = validate_release_manifest(
             manifest("https://releases.example.org:8443/h700")
