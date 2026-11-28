@@ -47,14 +47,32 @@ def validate_release_manifest(data: Any, source: str = "<memory>") -> dict[str, 
     asset_list = assets if assets is not None else [asset]
     if not isinstance(asset_list, list) or not asset_list:
         raise ReleaseCatalogError(f"{source}: assets must be a non-empty list")
+    seen_filenames: set[str] = set()
     for entry in asset_list:
         if not isinstance(entry, dict) or not isinstance(entry.get("filename"), str) or not entry["filename"]:
             raise ReleaseCatalogError(f"{source}: every asset needs a filename")
+        filename = entry["filename"]
+        if (
+            filename in {".", ".."}
+            or "/" in filename
+            or "\\" in filename
+            or filename != filename.strip()
+            or any(ord(char) < 32 or ord(char) == 127 for char in filename)
+        ):
+            raise ReleaseCatalogError(
+                f"{source}: asset filename must be a plain filename: {filename!r}"
+            )
+        folded_filename = filename.casefold()
+        if folded_filename in seen_filenames:
+            raise ReleaseCatalogError(
+                f"{source}: duplicate or case-colliding asset filename: {filename!r}"
+            )
+        seen_filenames.add(folded_filename)
         digest = entry.get("sha256")
         if digest is not None and (not isinstance(digest, str) or not SHA256.fullmatch(digest)):
-            raise ReleaseCatalogError(f"{source}: invalid SHA-256 for {entry['filename']}")
+            raise ReleaseCatalogError(f"{source}: invalid SHA-256 for {filename}")
         if digest is None and not entry.get("sha256_policy"):
-            raise ReleaseCatalogError(f"{source}: missing checksum policy for {entry['filename']}")
+            raise ReleaseCatalogError(f"{source}: missing checksum policy for {filename}")
     return data
 
 
