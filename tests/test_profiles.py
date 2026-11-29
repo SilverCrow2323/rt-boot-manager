@@ -41,6 +41,29 @@ class ProfileTests(unittest.TestCase):
         self.assertFalse(plan["destructive_operations_enabled"])
         self.assertTrue(plan["dry_run"])
 
+    def test_known_panel_revision_outside_profile_requirements_is_blocked(self):
+        profile = next(p for p in load_profiles(ROOT / "catalog" / "os") if p["id"] == "rocknix")
+        device = {
+            "device_id": "anbernic-rg35xx-h",
+            "ram_type": "ddr4",
+            "panel_revision": "rg35xx-h-rev7",
+        }
+        plan = make_plan(profile, device)
+        self.assertEqual(plan["compatibility"], "blocked")
+        self.assertIn("Panel/PCB mismatch", plan["warnings"][0])
+        self.assertFalse(plan["destructive_operations_enabled"])
+
+    def test_known_supported_panel_keeps_native_profile_in_research_only(self):
+        profile = next(p for p in load_profiles(ROOT / "catalog" / "os") if p["id"] == "rocknix")
+        device = {
+            "device_id": "anbernic-rg35xx-h",
+            "ram_type": "ddr4",
+            "panel_revision": "rg35xx-h-rev6",
+        }
+        plan = make_plan(profile, device)
+        self.assertEqual(plan["compatibility"], "research_only")
+        self.assertFalse(plan["destructive_operations_enabled"])
+
     def test_minos_is_disabled(self):
         profile = next(p for p in load_profiles(ROOT / "catalog" / "os") if p["id"] == "minos")
         plan = make_plan(profile, {"device_id": "anbernic-rg35xx-h", "ram_type": "unknown", "panel_revision": "unknown"})
