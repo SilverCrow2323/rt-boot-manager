@@ -98,6 +98,17 @@ A profile may be marked **validated** only after:
 
 Native multiboot remains experimental until the relevant release gates are complete.
 
+## M2.1 — Recovery evidence gate
+
+- [x] Add a read-only evaluator for board-specific recovery evidence: board identity, RAM/panel revision, backup SHA-256, read-back verification, restore-test reference and independent recovery medium.
+- [x] Fail closed when any identity or restore evidence is missing or inconsistent.
+- [x] Keep all bootloader/partition write capabilities disabled even when the evidence record passes.
+- [ ] Integrate the evaluator into the native recovery/status screen.
+- [ ] Complete an actual backup and restore test on each supported RG35XX H hardware variant.
+
+Host unit tests verify the evidence policy only. They do not validate a physical backup, restore, boot path or recovery medium. See [Recovery readiness evidence gate](RECOVERY_READINESS_GATE.md).
+
+
 ## Evening integration evidence — 2026-11-28
 
 - Verified [read-only-core workflow run #46164875496](https://github.com/SilverCrow2323/rt-boot-manager/actions/runs/46164875496) on commit `7e974ed`.
