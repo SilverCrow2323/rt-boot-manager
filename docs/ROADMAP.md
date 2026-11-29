@@ -135,3 +135,10 @@ Host unit tests verify the evidence policy only. They do not validate a physical
 - [x] Add regression coverage for both release manifests and release history reached through a symlinked parent.
 - Evidence: [read-only-core CI #46276847509](https://github.com/SilverCrow2323/rt-boot-manager/actions/runs/46276847509) passed.
 - This is host-side path-safety evidence only. Physical H700 board identity, backup/restore and boot recovery remain unverified; write-capable boot operations stay disabled.
+
+## Current release-asset safety gate — 2026-11-29
+
+- [x] Verify the current branch's SGRUB profile generation, native frontend build, OS profile catalogue, unit tests and CLI.
+- [x] Verify muOS launcher/package syntax and the read-only/no-write-capable-profile invariant.
+- Evidence: [CI run #46277033701](https://github.com/SilverCrow2323/rt-boot-manager/actions/runs/46277033701) passed on 2b0a93c.
+- Next gate: physical H700 boot-menu navigation, interrupted-update recovery and rollback on a spare test card. No bootloader-writing behavior is release-approved by this host run.
