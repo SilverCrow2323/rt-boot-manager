@@ -119,3 +119,12 @@ Host unit tests verify the evidence policy only. They do not validate a physical
 
 - The catalogue URL suite now rejects malformed and out-of-range HTTPS ports. The `read-only-core` workflow passed on the updated branch. No H700 boot, partition transition or recovery test is implied; bootloader-writing actions remain disabled.
 - Workflow evidence: [#46181649632](https://github.com/SilverCrow2323/rt-boot-manager/actions/runs/46181649632).
+
+
+## Afternoon panel compatibility gate — 2026-11-29
+
+- [x] Compare a known `panel_revision` against the selected OS profile's `requirements.panel` list.
+- [x] Return a hard `blocked` state for a known unsupported panel; retain `needs_verification` for unknown panel data when a DTB is required.
+- [x] Add regression coverage for unsupported and supported RG35XX H panel variants.
+- Evidence: [CI run #46272695036](https://github.com/SilverCrow2323/rt-boot-manager/actions/runs/46272695036) passed.
+- Remaining gate: positively identify the physical board/panel and test recovery on each supported hardware revision. A compatible result does not enable writes.
