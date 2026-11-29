@@ -15,7 +15,7 @@ Upstream support for RG35XX H does not mean Rt:BOOT MANAGER can safely launch th
 
 ## Hardware gates
 
-ROCKNIX documents distinct DTB files for RG35XX H and RG35XX H rev6-panel. RAM variant and display revision must be detected from reliable evidence or confirmed by the user. The product name alone is insufficient.
+ROCKNIX documents distinct DTB files for RG35XX H and RG35XX H rev6-panel. RAM variant and display revision must be detected from reliable evidence or confirmed by the user. The product name alone is insufficient. A known panel revision outside a profile's `requirements.panel` list is a hard compatibility block; an unknown panel remains `needs_verification` whenever the profile requires a DTB. A matching panel only clears this one gate—it does not authorize boot or writes.
 
 ## Version policy
 
