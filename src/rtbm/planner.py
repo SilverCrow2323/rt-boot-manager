@@ -25,7 +25,16 @@ def compatibility(profile: dict[str, Any], device: dict[str, Any]) -> tuple[str,
     if profile["boot"].get("requires_known_ram") and ram == "unknown":
         warnings.append("RAM technology is unknown; native image selection is blocked.")
         return "needs_verification", warnings
-    if profile["boot"].get("requires_dtb") and device.get("panel_revision", "unknown") == "unknown":
+
+    panel = device.get("panel_revision", "unknown")
+    allowed_panels = requirements.get("panel", [])
+    if panel != "unknown" and allowed_panels and panel not in allowed_panels:
+        return "blocked", [
+            f"Panel/PCB mismatch: allowed {allowed_panels}, detected {panel}."
+        ]
+    if profile["boot"].get("requires_dtb") and (
+        panel == "unknown" or not allowed_panels
+    ):
         warnings.append("Panel/PCB revision is unknown; verify the matching DTB before native boot.")
         return "needs_verification", warnings
 

@@ -6,6 +6,7 @@ import json
 import re
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 
 PROFILE_ID = re.compile(r"^[a-z0-9][a-z0-9-]{1,31}$")
 VALID_TIERS = {"main", "additional", "research"}
@@ -22,6 +23,33 @@ class CatalogError(ValueError):
 
 def default_catalog_dir() -> Path:
     return Path(__file__).resolve().parents[2] / "catalog" / "os"
+
+
+def _validate_release_source(value: Any, source: str) -> None:
+    """Require a parseable HTTPS endpoint without embedded credentials or fragments."""
+    if (
+        not isinstance(value, str)
+        or not value
+        or value != value.strip()
+        or any(ord(char) < 32 or ord(char) == 127 for char in value)
+    ):
+        raise CatalogError(f"{source}: release source must be a clean HTTPS URL")
+    try:
+        parsed = urlsplit(value)
+        hostname = parsed.hostname
+        _ = parsed.port
+    except ValueError as exc:
+        raise CatalogError(f"{source}: invalid release source: {exc}") from exc
+    if (
+        parsed.scheme.lower() != "https"
+        or not hostname
+        or parsed.username is not None
+        or parsed.password is not None
+        or parsed.fragment
+    ):
+        raise CatalogError(
+            f"{source}: release source must use HTTPS with a host and no user-info or fragment"
+        )
 
 
 def validate_profile(data: Any, source: str = "<memory>") -> dict[str, Any]:
@@ -49,8 +77,7 @@ def validate_profile(data: Any, source: str = "<memory>") -> dict[str, Any]:
         raise CatalogError(f"{source}: invalid release block")
     if release.get("policy") not in {"follow_latest_compatible", "pinned", "manual"}:
         raise CatalogError(f"{source}: invalid release policy")
-    if not isinstance(release.get("source"), str) or not release["source"].startswith("https://"):
-        raise CatalogError(f"{source}: release source must be HTTPS")
+    _validate_release_source(release.get("source"), source)
     if not isinstance(release.get("version_pin_allowed"), bool):
         raise CatalogError(f"{source}: version_pin_allowed must be boolean")
 
@@ -80,15 +107,29 @@ def validate_profile(data: Any, source: str = "<memory>") -> dict[str, Any]:
 
 def load_profiles(catalog_dir: Path | None = None) -> list[dict[str, Any]]:
     directory = catalog_dir or default_catalog_dir()
+    if directory.is_symlink():
+        raise CatalogError(f"catalogue directory must not be a symlink: {directory}")
     if not directory.is_dir():
         raise CatalogError(f"catalogue directory not found: {directory}")
+    base = directory.resolve()
     profiles: list[dict[str, Any]] = []
     seen: set[str] = set()
-    for path in sorted(directory.glob("*.json")):
+    for path in sorted(directory.iterdir()):
+        if path.suffix.lower() != ".json":
+            continue
+        if path.is_symlink():
+            raise CatalogError(f"{path.name}: profile files must not be symlinks")
         try:
-            data = json.loads(path.read_text(encoding="utf-8"))
+            resolved = path.resolve(strict=True)
+            resolved.relative_to(base)
+        except (OSError, ValueError) as exc:
+            raise CatalogError(f"{path.name}: profile path escapes the catalogue") from exc
+        if not resolved.is_file():
+            raise CatalogError(f"{path.name}: profile entry must be a regular file")
+        try:
+            data = json.loads(resolved.read_text(encoding="utf-8"))
         except (OSError, json.JSONDecodeError) as exc:
-            raise CatalogError(f"{path.name}: cannot read JSON: {exc}") from exc
+            raise CatalogError(f"{path.name}: cannot read profile JSON: {exc}") from exc
         profile = validate_profile(data, path.name)
         if profile["id"] in seen:
             raise CatalogError(f"{path.name}: duplicate profile id {profile['id']}")

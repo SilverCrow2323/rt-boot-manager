@@ -58,6 +58,20 @@ class ReleaseManifestTests(unittest.TestCase):
         manifests = load_release_manifests(ROOT / "catalog" / "releases")
         self.assertFalse(any(item["os_id"] == "muos" for item in manifests))
 
+
+    def test_non_integer_schema_version_is_rejected(self):
+        manifest = {"schema_version": True, "os_id": "example", "tag": "1.0", "channel": "stable", "source": "https://example.com/release", "device_family": "h700", "device": "test-device", "installation_model": "full_image", "validation": {}, "asset": {"filename": "image.img.gz", "sha256": "0" * 64}}
+        with self.assertRaises(ReleaseCatalogError):
+            validate_release_manifest(manifest)
+
+    def test_non_string_channel_and_installation_model_are_rejected_cleanly(self):
+        base = {"schema_version": 1, "os_id": "example", "tag": "1.0", "channel": "stable", "source": "https://example.com/release", "device_family": "h700", "device": "test-device", "installation_model": "full_image", "validation": {}, "asset": {"filename": "image.img.gz", "sha256": "0" * 64}}
+        for field, value in (("channel", []), ("installation_model", {})):
+            with self.subTest(field=field):
+                manifest = {**base, field: value}
+                with self.assertRaises(ReleaseCatalogError):
+                    validate_release_manifest(manifest)
+
     def test_missing_checksum_policy_is_rejected(self):
         manifest = {"schema_version":1,"os_id":"example","tag":"1.0","channel":"stable","source":"https://example.com/release","device_family":"h700","device":"test-device","installation_model":"full_image","validation":{},"asset":{"filename":"image.img.gz","sha256":None}}
         with self.assertRaises(ReleaseCatalogError): validate_release_manifest(manifest)

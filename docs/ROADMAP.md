@@ -97,3 +97,56 @@ A profile may be marked **validated** only after:
 5. return to the known-good system is verified.
 
 Native multiboot remains experimental until the relevant release gates are complete.
+
+## M2.1 — Recovery evidence gate
+
+- [x] Add a read-only evaluator for board-specific recovery evidence: board identity, RAM/panel revision, backup SHA-256, read-back verification, restore-test reference and independent recovery medium.
+- [x] Fail closed when any identity or restore evidence is missing or inconsistent.
+- [x] Keep all bootloader/partition write capabilities disabled even when the evidence record passes.
+- [ ] Integrate the evaluator into the native recovery/status screen.
+- [ ] Complete an actual backup and restore test on each supported RG35XX H hardware variant.
+
+Host unit tests verify the evidence policy only. They do not validate a physical backup, restore, boot path or recovery medium. See [Recovery readiness evidence gate](RECOVERY_READINESS_GATE.md).
+
+
+## Evening integration evidence — 2026-11-28
+
+- Verified [read-only-core workflow run #46164875496](https://github.com/SilverCrow2323/rt-boot-manager/actions/runs/46164875496) on commit `7e974ed`.
+- Passed: generated SGRUB profile validation, native frontend build, OS profile catalogue validation, unit tests, CLI exercise, muOS launcher/packaging syntax and the assertion that no profile enables write-capable boot operations.
+- Release gate still open: no physical H700 boot, partition transition or recovery test is claimed. Bootloader-writing and destructive profile actions remain disabled until a device recovery procedure is proven.
+
+## Evening hardening — 2026-11-28
+
+- The catalogue URL suite now rejects malformed and out-of-range HTTPS ports. The `read-only-core` workflow passed on the updated branch. No H700 boot, partition transition or recovery test is implied; bootloader-writing actions remain disabled.
+- Workflow evidence: [#46181649632](https://github.com/SilverCrow2323/rt-boot-manager/actions/runs/46181649632).
+
+
+## Afternoon panel compatibility gate — 2026-11-29
+
+- [x] Compare a known `panel_revision` against the selected OS profile's `requirements.panel` list.
+- [x] Return a hard `blocked` state for a known unsupported panel; retain `needs_verification` for unknown panel data when a DTB is required.
+- [x] Add regression coverage for unsupported and supported RG35XX H panel variants.
+- Evidence: [CI run #46272695036](https://github.com/SilverCrow2323/rt-boot-manager/actions/runs/46272695036) passed.
+- Remaining gate: positively identify the physical board/panel and test recovery on each supported hardware revision. A compatible result does not enable writes.
+
+## Catalog parent-path containment — 2026-11-29
+
+- [x] Reject symlinked parent components in configured release-catalog and release-history paths before traversal.
+- [x] Add regression coverage for both release manifests and release history reached through a symlinked parent.
+- Evidence: [read-only-core CI #46276847509](https://github.com/SilverCrow2323/rt-boot-manager/actions/runs/46276847509) passed.
+- This is host-side path-safety evidence only. Physical H700 board identity, backup/restore and boot recovery remain unverified; write-capable boot operations stay disabled.
+
+## Current release-asset safety gate — 2026-11-29
+
+- [x] Verify the current branch's SGRUB profile generation, native frontend build, OS profile catalogue, unit tests and CLI.
+- [x] Verify muOS launcher/package syntax and the read-only/no-write-capable-profile invariant.
+- Evidence: [CI run #46277033701](https://github.com/SilverCrow2323/rt-boot-manager/actions/runs/46277033701) passed on 2b0a93c.
+- Next gate: physical H700 boot-menu navigation, interrupted-update recovery and rollback on a spare test card. No bootloader-writing behavior is release-approved by this host run.
+
+
+## Catalog path resolution hardening — 2026-11-29
+
+- [x] Run symlink-component validation before the missing-directory fallback in both release-manifest and release-history loaders.
+- [x] Add regression coverage for a missing catalogue leaf reached through a symlinked parent; both loaders must fail closed instead of returning an empty catalogue.
+- [ ] Verify the new regression on the updated PR head in GitHub Actions before marking the host gate complete.
+- Physical H700 board identification, backup/restore, cold boot and rollback remain separate release blockers. This change does not enable boot writes.
