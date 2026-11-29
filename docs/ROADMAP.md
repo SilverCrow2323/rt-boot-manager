@@ -128,3 +128,10 @@ Host unit tests verify the evidence policy only. They do not validate a physical
 - [x] Add regression coverage for unsupported and supported RG35XX H panel variants.
 - Evidence: [CI run #46272695036](https://github.com/SilverCrow2323/rt-boot-manager/actions/runs/46272695036) passed.
 - Remaining gate: positively identify the physical board/panel and test recovery on each supported hardware revision. A compatible result does not enable writes.
+
+## Catalog parent-path containment — 2026-11-29
+
+- [x] Reject symlinked parent components in configured release-catalog and release-history paths before traversal.
+- [x] Add regression coverage for both release manifests and release history reached through a symlinked parent.
+- Evidence: [read-only-core CI #46276847509](https://github.com/SilverCrow2323/rt-boot-manager/actions/runs/46276847509) passed.
+- This is host-side path-safety evidence only. Physical H700 board identity, backup/restore and boot recovery remain unverified; write-capable boot operations stay disabled.
