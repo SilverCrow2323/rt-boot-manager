@@ -142,3 +142,11 @@ Host unit tests verify the evidence policy only. They do not validate a physical
 - [x] Verify muOS launcher/package syntax and the read-only/no-write-capable-profile invariant.
 - Evidence: [CI run #46277033701](https://github.com/SilverCrow2323/rt-boot-manager/actions/runs/46277033701) passed on 2b0a93c.
 - Next gate: physical H700 boot-menu navigation, interrupted-update recovery and rollback on a spare test card. No bootloader-writing behavior is release-approved by this host run.
+
+
+## Catalog path resolution hardening — 2026-11-29
+
+- [x] Run symlink-component validation before the missing-directory fallback in both release-manifest and release-history loaders.
+- [x] Add regression coverage for a missing catalogue leaf reached through a symlinked parent; both loaders must fail closed instead of returning an empty catalogue.
+- [ ] Verify the new regression on the updated PR head in GitHub Actions before marking the host gate complete.
+- Physical H700 board identification, backup/restore, cold boot and rollback remain separate release blockers. This change does not enable boot writes.
