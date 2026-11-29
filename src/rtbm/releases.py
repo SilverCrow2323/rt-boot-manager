@@ -87,16 +87,18 @@ def validate_release_manifest(data: Any, source: str = "<memory>") -> dict[str, 
     missing = sorted(required - data.keys())
     if missing:
         raise ReleaseCatalogError(f"{source}: missing fields: {', '.join(missing)}")
-    if data["schema_version"] != 1:
+    if type(data["schema_version"]) is not int or data["schema_version"] != 1:
         raise ReleaseCatalogError(f"{source}: unsupported schema_version")
     if not isinstance(data["os_id"], str) or not data["os_id"]:
         raise ReleaseCatalogError(f"{source}: invalid os_id")
     if not isinstance(data["tag"], str) or not data["tag"]:
         raise ReleaseCatalogError(f"{source}: invalid tag")
-    if data["channel"] not in {"stable", "legacy", "beta", "nightly"}:
+    channel = data["channel"]
+    if not isinstance(channel, str) or channel not in {"stable", "legacy", "beta", "nightly"}:
         raise ReleaseCatalogError(f"{source}: invalid channel")
     _validate_https_url(data["source"], source, "source")
-    if data["installation_model"] not in {"full_image", "delta_update", "rootfs_bundle", "manual"}:
+    installation_model = data["installation_model"]
+    if not isinstance(installation_model, str) or installation_model not in {"full_image", "delta_update", "rootfs_bundle", "manual"}:
         raise ReleaseCatalogError(f"{source}: invalid installation_model")
     if not isinstance(data["validation"], dict):
         raise ReleaseCatalogError(f"{source}: validation block must be an object")
