@@ -117,3 +117,27 @@ class CatalogPathSafetyTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+
+    def test_release_loader_rejects_symlinked_parent_component(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+
+        with TemporaryDirectory() as directory:
+            tmp_path = Path(directory)
+            real_parent = tmp_path / "real-parent"
+            catalog = real_parent / "catalog"
+            catalog.mkdir(parents=True)
+            external = tmp_path / "outside.json"
+            external.write_text(json.dumps(manifest()), encoding="utf-8")
+            (catalog / "release.json").write_text(
+                external.read_text(encoding="utf-8"), encoding="utf-8"
+            )
+            alias = tmp_path / "alias-parent"
+            alias.symlink_to(real_parent, target_is_directory=True)
+
+            with self.assertRaisesRegex(
+                ReleaseCatalogError, "catalog path contains a symlink component"
+            ):
+                load_release_manifests(alias / "catalog")
