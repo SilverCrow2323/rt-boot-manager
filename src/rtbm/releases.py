@@ -50,11 +50,21 @@ def _validate_https_url(value: Any, source: str, label: str) -> str:
 
 def _iter_catalog_json(directory: Path):
     """Yield regular JSON files without following symlinked catalog paths."""
-    if directory.is_symlink():
-        raise ReleaseCatalogError(f"{directory}: catalog directory must not be a symlink")
-    if not directory.is_dir():
+    requested = Path(os.path.abspath(os.fspath(directory)))
+    current = Path(requested.anchor)
+    for component in requested.parts[1:]:
+        current = current / component
+        if current.is_symlink():
+            if current == requested:
+                raise ReleaseCatalogError(
+                    f"{current}: catalog directory must not be a symlink"
+                )
+            raise ReleaseCatalogError(
+                f"{current}: catalog path contains a symlink component"
+            )
+    if not requested.is_dir():
         return
-    base = directory.resolve()
+    base = requested.resolve()
     for current, dirnames, filenames in os.walk(base, followlinks=False):
         current_path = Path(current)
         for dirname in dirnames:
