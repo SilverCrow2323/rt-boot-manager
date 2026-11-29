@@ -156,8 +156,8 @@ def default_history_dir() -> Path:
 def load_release_history(history_dir: Path | None = None) -> list[dict[str, Any]]:
     """Load provider-indexed release history that is not yet an installable manifest."""
     directory = history_dir or default_history_dir()
-    if not directory.is_dir():
-        return []
+    # Let _iter_catalog_json inspect every lexical path component before
+    # deciding that a missing directory represents an empty catalogue.
     histories: list[dict[str, Any]] = []
     seen: set[str] = set()
     for path in sorted(_iter_catalog_json(directory)):
@@ -198,8 +198,8 @@ def load_release_history(history_dir: Path | None = None) -> list[dict[str, Any]
 
 def load_release_manifests(release_dir: Path | None = None) -> list[dict[str, Any]]:
     directory = release_dir or default_release_dir()
-    if not directory.is_dir():
-        return []
+    # _iter_catalog_json checks symlinked parents before treating a missing
+    # leaf as an empty catalogue.
     manifests: list[dict[str, Any]] = []
     seen: set[tuple[str, str]] = set()
     for path in sorted(_iter_catalog_json(directory)):
