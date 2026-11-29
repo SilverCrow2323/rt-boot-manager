@@ -15,6 +15,8 @@ This roadmap distinguishes implemented host-side foundations from unvalidated de
 ## M1 — Device inventory and release catalogue
 
 - [x] Read device-tree model / compatible, CPU description and memory total.
+- [x] Fall back from `/proc/device-tree` to `/sys/firmware/devicetree/base` when the proc view is unavailable.
+- [x] Reject zero, negative, malformed and non-kB `MemTotal` values instead of exposing them as hardware facts.
 - [x] Keep RAM technology and panel revision unknown unless positively identified.
 - [x] Add initial muOS, ROCKNIX and KNULLI profiles.
 - [x] Add Stock OS, Stock OS MOD, GarlicOS 2, MinUI and disabled MinOS research entry.

@@ -33,10 +33,14 @@ def probe_device(root: str = "/") -> dict[str, Any]:
     memory_kib = None
     for line in meminfo.splitlines():
         if line.startswith("MemTotal:"):
-            try:
-                memory_kib = int(line.split()[1])
-            except (IndexError, ValueError):
-                pass
+            fields = line.split()
+            if len(fields) >= 3 and fields[2] == "kB":
+                try:
+                    candidate = int(fields[1])
+                except ValueError:
+                    candidate = 0
+                if candidate > 0:
+                    memory_kib = candidate
             break
 
     combined = " ".join(value for value in (model, compatible, cpu_description) if value).lower()
