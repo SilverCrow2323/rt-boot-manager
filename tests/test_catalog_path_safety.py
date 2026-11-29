@@ -115,6 +115,24 @@ class CatalogPathSafetyTests(unittest.TestCase):
                 load_release_history(linked)
 
 
+
+    def test_history_loader_rejects_symlinked_parent_component(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+
+        with TemporaryDirectory() as directory:
+            tmp_path = Path(directory)
+            real_parent = tmp_path / "real-parent"
+            history = real_parent / "history"
+            history.mkdir(parents=True)
+            alias = tmp_path / "alias-parent"
+            alias.symlink_to(real_parent, target_is_directory=True)
+
+            with self.assertRaisesRegex(
+                ReleaseCatalogError, "catalog path contains a symlink component"
+            ):
+                load_release_history(alias / "history")
+
 if __name__ == "__main__":
     unittest.main()
 
