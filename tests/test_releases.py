@@ -58,6 +58,17 @@ class ReleaseManifestTests(unittest.TestCase):
         manifests = load_release_manifests(ROOT / "catalog" / "releases")
         self.assertFalse(any(item["os_id"] == "muos" for item in manifests))
 
+    def test_release_source_requires_a_well_formed_https_origin(self):
+        base = {"schema_version":1,"os_id":"example","tag":"1.0","channel":"stable",
+                "source":"https://downloads.example.test/releases/1","device_family":"h700",
+                "device":"test-device","installation_model":"full_image","validation":{},
+                "asset":{"filename":"image.img.gz","sha256":"a"*64}}
+        self.assertEqual(validate_release_manifest(base)["source"], base["source"])
+        for invalid in ("https://", "https:///release", "https://user:secret@example.test/release",
+                        "https://example.test:99999/release", "https://example.test/release\n"):
+            with self.subTest(source=invalid), self.assertRaises(ReleaseCatalogError):
+                validate_release_manifest({**base, "source": invalid})
+
     def test_missing_checksum_policy_is_rejected(self):
         manifest = {"schema_version":1,"os_id":"example","tag":"1.0","channel":"stable","source":"https://example.com/release","device_family":"h700","device":"test-device","installation_model":"full_image","validation":{},"asset":{"filename":"image.img.gz","sha256":None}}
         with self.assertRaises(ReleaseCatalogError): validate_release_manifest(manifest)
