@@ -1,5 +1,6 @@
 import json
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -68,6 +69,23 @@ class ReleaseManifestTests(unittest.TestCase):
                         "https://example.test:99999/release", "https://example.test/release\n"):
             with self.subTest(source=invalid), self.assertRaises(ReleaseCatalogError):
                 validate_release_manifest({**base, "source": invalid})
+
+    def test_release_history_source_uses_the_strict_https_validator(self):
+        history = {"schema_version": 1, "os_id": "muos", "source": "https:///missing-host",
+                   "current": {"tag": "1.0"}, "archived": []}
+        with tempfile.TemporaryDirectory() as directory:
+            (Path(directory) / "muos.json").write_text(json.dumps(history), encoding="utf-8")
+            with self.assertRaises(ReleaseCatalogError):
+                load_release_history(Path(directory))
+
+    def test_archived_release_page_rejects_embedded_credentials(self):
+        history = {"schema_version": 1, "os_id": "muos", "source": "https://example.test/releases",
+                   "current": {"tag": "1.0"},
+                   "archived": [{"tag": "0.9", "release_page": "https://user:secret@example.test/0.9", "sha256": None}]}
+        with tempfile.TemporaryDirectory() as directory:
+            (Path(directory) / "muos.json").write_text(json.dumps(history), encoding="utf-8")
+            with self.assertRaises(ReleaseCatalogError):
+                load_release_history(Path(directory))
 
     def test_missing_checksum_policy_is_rejected(self):
         manifest = {"schema_version":1,"os_id":"example","tag":"1.0","channel":"stable","source":"https://example.com/release","device_family":"h700","device":"test-device","installation_model":"full_image","validation":{},"asset":{"filename":"image.img.gz","sha256":None}}
