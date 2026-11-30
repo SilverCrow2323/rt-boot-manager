@@ -105,3 +105,11 @@ Native multiboot remains experimental until the relevant release gates are compl
 - [x] Cover accepted and rejected source forms with a focused unit-test matrix.
 - [ ] Resolve the exact muOS provider assets and verify downloaded bytes before promoting history entries to installable manifests.
 - [ ] Keep hardware boot/recovery validation as a separate RG35XX H gate; URL validation does not make an image bootable.
+
+
+## 2026-11-30 — release-history URL validation
+
+- [x] Apply the same strict HTTPS parser to provider-index source URLs and archived release-page URLs.
+- [x] Reject missing hosts, embedded credentials, control/whitespace characters and invalid ports in history metadata.
+- [x] Add regression tests for malformed history sources and credential-bearing release pages.
+- [ ] Resolve actual provider assets and verify downloaded bytes; metadata validation does not authenticate a publisher or prove bootability.
