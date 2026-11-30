@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import re
 from pathlib import Path
+from urllib.parse import urlsplit
 from typing import Any
 
 SHA256 = re.compile(r"^[0-9a-f]{64}$")
@@ -33,8 +34,25 @@ def validate_release_manifest(data: Any, source: str = "<memory>") -> dict[str, 
         raise ReleaseCatalogError(f"{source}: invalid tag")
     if data["channel"] not in {"stable", "legacy", "beta", "nightly"}:
         raise ReleaseCatalogError(f"{source}: invalid channel")
-    if not isinstance(data["source"], str) or not data["source"].startswith("https://"):
-        raise ReleaseCatalogError(f"{source}: source must be HTTPS")
+    release_source = data["source"]
+    if (
+        not isinstance(release_source, str)
+        or not release_source.startswith("https://")
+        or any(character.isspace() or ord(character) < 32 or ord(character) == 127 for character in release_source)
+    ):
+        raise ReleaseCatalogError(f"{source}: source must be an absolute HTTPS URL")
+    try:
+        parsed_source = urlsplit(release_source)
+        parsed_source.port  # Force validation of malformed or out-of-range ports.
+    except ValueError as exc:
+        raise ReleaseCatalogError(f"{source}: invalid HTTPS source URL") from exc
+    if (
+        parsed_source.scheme != "https"
+        or not parsed_source.hostname
+        or parsed_source.username is not None
+        or parsed_source.password is not None
+    ):
+        raise ReleaseCatalogError(f"{source}: source must have a host and must not contain credentials")
     if data["installation_model"] not in {"full_image", "delta_update", "rootfs_bundle", "manual"}:
         raise ReleaseCatalogError(f"{source}: invalid installation_model")
     if not isinstance(data["validation"], dict):
