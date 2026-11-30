@@ -97,3 +97,11 @@ A profile may be marked **validated** only after:
 5. return to the known-good system is verified.
 
 Native multiboot remains experimental until the relevant release gates are complete.
+
+
+## 2026-11-30 — release-source validation
+
+- [x] Reject malformed HTTPS source URLs, missing hosts, embedded credentials, control/whitespace characters and invalid ports at manifest-load time.
+- [x] Cover accepted and rejected source forms with a focused unit-test matrix.
+- [ ] Resolve the exact muOS provider assets and verify downloaded bytes before promoting history entries to installable manifests.
+- [ ] Keep hardware boot/recovery validation as a separate RG35XX H gate; URL validation does not make an image bootable.
