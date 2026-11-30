@@ -15,6 +15,23 @@ class ReleaseCatalogError(ValueError):
     """An OS release manifest is invalid."""
 
 
+def _validate_https_url(value: Any, context: str) -> None:
+    """Reject malformed or credential-bearing HTTPS metadata URLs."""
+    if (
+        not isinstance(value, str)
+        or not value.startswith("https://")
+        or any(character.isspace() or ord(character) < 32 or ord(character) == 127 for character in value)
+    ):
+        raise ReleaseCatalogError(f"{context}: URL must be an absolute HTTPS URL")
+    try:
+        parsed = urlsplit(value)
+        parsed.port  # Force validation of malformed or out-of-range ports.
+    except ValueError as exc:
+        raise ReleaseCatalogError(f"{context}: invalid HTTPS URL") from exc
+    if parsed.scheme != "https" or not parsed.hostname or parsed.username is not None or parsed.password is not None:
+        raise ReleaseCatalogError(f"{context}: URL must have a host and must not contain credentials")
+
+
 def default_release_dir() -> Path:
     return Path(__file__).resolve().parents[2] / "catalog" / "releases"
 
@@ -35,24 +52,7 @@ def validate_release_manifest(data: Any, source: str = "<memory>") -> dict[str, 
     if data["channel"] not in {"stable", "legacy", "beta", "nightly"}:
         raise ReleaseCatalogError(f"{source}: invalid channel")
     release_source = data["source"]
-    if (
-        not isinstance(release_source, str)
-        or not release_source.startswith("https://")
-        or any(character.isspace() or ord(character) < 32 or ord(character) == 127 for character in release_source)
-    ):
-        raise ReleaseCatalogError(f"{source}: source must be an absolute HTTPS URL")
-    try:
-        parsed_source = urlsplit(release_source)
-        parsed_source.port  # Force validation of malformed or out-of-range ports.
-    except ValueError as exc:
-        raise ReleaseCatalogError(f"{source}: invalid HTTPS source URL") from exc
-    if (
-        parsed_source.scheme != "https"
-        or not parsed_source.hostname
-        or parsed_source.username is not None
-        or parsed_source.password is not None
-    ):
-        raise ReleaseCatalogError(f"{source}: source must have a host and must not contain credentials")
+    _validate_https_url(release_source, f"{source}: source")
     if data["installation_model"] not in {"full_image", "delta_update", "rootfs_bundle", "manual"}:
         raise ReleaseCatalogError(f"{source}: invalid installation_model")
     if not isinstance(data["validation"], dict):
@@ -97,8 +97,7 @@ def load_release_history(history_dir: Path | None = None) -> list[dict[str, Any]
         os_id = data.get("os_id")
         if not isinstance(os_id, str) or not os_id or os_id in seen:
             raise ReleaseCatalogError(f"{path}: invalid or duplicate history os_id")
-        if not isinstance(data.get("source"), str) or not data["source"].startswith("https://"):
-            raise ReleaseCatalogError(f"{path}: history source must be HTTPS")
+        _validate_https_url(data.get("source"), f"{path}: history source")
         current = data.get("current")
         archived = data.get("archived")
         if not isinstance(current, dict) or not isinstance(current.get("tag"), str):
@@ -113,8 +112,7 @@ def load_release_history(history_dir: Path | None = None) -> list[dict[str, Any]
             page = entry.get("release_page")
             if not isinstance(tag, str) or not tag or tag in tags:
                 raise ReleaseCatalogError(f"{path}: invalid or duplicate archived release tag")
-            if not isinstance(page, str) or not page.startswith("https://"):
-                raise ReleaseCatalogError(f"{path}: archived release page must be HTTPS")
+            _validate_https_url(page, f"{path}: archived release page")
             if entry.get("sha256") is not None and (
                 not isinstance(entry["sha256"], str) or not SHA256.fullmatch(entry["sha256"])
             ):
