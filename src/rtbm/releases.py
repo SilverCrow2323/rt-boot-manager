@@ -11,6 +11,7 @@ from urllib.parse import urlsplit
 from typing import Any
 
 SHA256 = re.compile(r"^[0-9a-f]{64}$")
+MAX_RELEASE_ASSETS = 64
 
 
 class ReleaseCatalogError(ValueError):
@@ -78,15 +79,24 @@ def validate_release_manifest(data: Any, source: str = "<memory>") -> dict[str, 
 
     assets = data.get("assets")
     asset = data.get("asset")
+    if assets is not None and asset is not None:
+        raise ReleaseCatalogError(f"{source}: use either asset or assets, not both")
     if assets is None and asset is None:
         raise ReleaseCatalogError(f"{source}: asset or assets is required")
     asset_list = assets if assets is not None else [asset]
     if not isinstance(asset_list, list) or not asset_list:
         raise ReleaseCatalogError(f"{source}: assets must be a non-empty list")
+    if len(asset_list) > MAX_RELEASE_ASSETS:
+        raise ReleaseCatalogError(f"{source}: release exceeds {MAX_RELEASE_ASSETS} assets")
+    seen_filenames: set[str] = set()
     for entry in asset_list:
         if not isinstance(entry, dict):
             raise ReleaseCatalogError(f"{source}: every asset must be an object")
         filename = _validate_asset_filename(entry.get("filename"), source)
+        folded_filename = filename.casefold()
+        if folded_filename in seen_filenames:
+            raise ReleaseCatalogError(f"{source}: duplicate or case-colliding asset filename: {filename}")
+        seen_filenames.add(folded_filename)
         digest = entry.get("sha256")
         if digest is not None and (not isinstance(digest, str) or not SHA256.fullmatch(digest)):
             raise ReleaseCatalogError(f"{source}: invalid SHA-256 for {filename}")
