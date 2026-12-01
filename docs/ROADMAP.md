@@ -145,3 +145,9 @@ Native multiboot remains experimental until the relevant release gates are compl
 - [x] Keep portable filename validation separate from checksum authenticity and publisher verification.
 - [ ] Resolve the actual muOS provider assets and checksum sidecars before any history entry is promoted to an installable manifest.
 - [ ] Complete RG35XX H/H700 boot and recovery validation; catalog tests do not establish bootability.
+
+## 2026-12-01 — Unicode-safe release source URLs
+
+- [x] Reject Unicode format and surrogate control categories in release and history source URLs, in addition to ASCII controls and whitespace.
+- [x] Add a regression for a right-to-left override embedded in an HTTPS URL.
+- [ ] Keep provider identity, asset digest verification and physical RG35XX H boot/recovery validation as separate release gates.
