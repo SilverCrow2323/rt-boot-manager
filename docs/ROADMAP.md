@@ -113,3 +113,11 @@ Native multiboot remains experimental until the relevant release gates are compl
 - [x] Reject missing hosts, embedded credentials, control/whitespace characters and invalid ports in history metadata.
 - [x] Add regression tests for malformed history sources and credential-bearing release pages.
 - [ ] Resolve actual provider assets and verify downloaded bytes; metadata validation does not authenticate a publisher or prove bootability.
+
+
+## 2026-12-01 — release catalogue filesystem safety
+
+- [x] Require release asset filenames to be single portable path components; reject traversal, drive separators, control/format characters and non-NFC spellings.
+- [x] Reject symlinked release/history directories and JSON manifest files before loading metadata.
+- [x] Add regression coverage for unsafe asset filenames and symlinked manifests.
+- [ ] Resolve actual muOS provider assets and validate checksum sidecars; catalogue path safety does not authenticate publishers or prove image bootability.
