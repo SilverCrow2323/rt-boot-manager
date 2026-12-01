@@ -23,7 +23,7 @@ def _validate_https_url(value: Any, context: str) -> None:
     if (
         not isinstance(value, str)
         or not value.startswith("https://")
-        or any(character.isspace() or ord(character) < 32 or ord(character) == 127 for character in value)
+        or any(character.isspace() or unicodedata.category(character) in {"Cc", "Cf", "Cs"} for character in value)
     ):
         raise ReleaseCatalogError(f"{context}: URL must be an absolute HTTPS URL")
     try:
