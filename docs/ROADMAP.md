@@ -121,3 +121,10 @@ Native multiboot remains experimental until the relevant release gates are compl
 - [x] Reject symlinked release/history directories and JSON manifest files before loading metadata.
 - [x] Add regression coverage for unsafe asset filenames and symlinked manifests.
 - [ ] Resolve actual muOS provider assets and validate checksum sidecars; catalogue path safety does not authenticate publishers or prove image bootability.
+
+## 2026-12-01 — catalog path and file-type hardening
+
+- [x] Reject symlinked ancestor components for both release and history catalog roots, not only a symlink at the final directory path.
+- [x] Reject non-regular `*.json` entries before opening them, preventing a FIFO or other special file from blocking catalog loading.
+- [x] Add host regressions for a symlinked parent and a FIFO manifest entry.
+- [ ] Keep catalog validation separate from publisher authentication, checksum verification and physical boot validation.
