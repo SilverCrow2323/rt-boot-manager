@@ -137,3 +137,11 @@ Native multiboot remains experimental until the relevant release gates are compl
 - [x] Reject duplicate and case-colliding asset filenames before any download plan is built.
 - [x] Add host regressions for ambiguous fields, filename collisions and asset-count overflow.
 - [ ] Resolve exact upstream assets and verify downloaded bytes/checksums; metadata validation does not establish provider authenticity or bootability.
+
+
+## 2026-12-01 — Unicode asset-name regression gate
+
+- [x] Add explicit rejection coverage for bidirectional format controls and non-NFC asset filenames in release manifests.
+- [x] Keep portable filename validation separate from checksum authenticity and publisher verification.
+- [ ] Resolve the actual muOS provider assets and checksum sidecars before any history entry is promoted to an installable manifest.
+- [ ] Complete RG35XX H/H700 boot and recovery validation; catalog tests do not establish bootability.
