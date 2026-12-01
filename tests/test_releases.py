@@ -91,4 +91,31 @@ class ReleaseManifestTests(unittest.TestCase):
         manifest = {"schema_version":1,"os_id":"example","tag":"1.0","channel":"stable","source":"https://example.com/release","device_family":"h700","device":"test-device","installation_model":"full_image","validation":{},"asset":{"filename":"image.img.gz","sha256":None}}
         with self.assertRaises(ReleaseCatalogError): validate_release_manifest(manifest)
 
+    def test_asset_filename_rejects_paths_and_control_characters(self):
+        base = {"schema_version": 1, "os_id": "example", "tag": "1.0", "channel": "stable",
+                "source": "https://example.test/releases/1", "device_family": "h700",
+                "device": "test-device", "installation_model": "full_image", "validation": {},
+                "asset": {"filename": "image.img.gz", "sha256": "a" * 64}}
+        for filename in ("../image.img", "..\\\\image.img", "/image.img",
+                         "C:/image.img", "bad\\nname.img", "bad\\u202ename.img"):
+            with self.subTest(filename=filename), self.assertRaises(ReleaseCatalogError):
+                validate_release_manifest({**base, "asset": {**base["asset"], "filename": filename}})
+
+    def test_release_loader_rejects_symlinked_manifest(self):
+        base = {"schema_version": 1, "os_id": "example", "tag": "1.0", "channel": "stable",
+                "source": "https://example.test/releases/1", "device_family": "h700",
+                "device": "test-device", "installation_model": "full_image", "validation": {},
+                "asset": {"filename": "image.img.gz", "sha256": "a" * 64}}
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            target = root / "manifest.json"
+            target.write_text(json.dumps(base), encoding="utf-8")
+            alias = root / "alias.json"
+            try:
+                alias.symlink_to(target)
+            except (OSError, NotImplementedError):
+                self.skipTest("symlink creation is not supported on this runner")
+            with self.assertRaises(ReleaseCatalogError):
+                load_release_manifests(root)
+
 if __name__ == "__main__": unittest.main()
