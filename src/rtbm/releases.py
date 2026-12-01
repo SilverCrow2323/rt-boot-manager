@@ -4,7 +4,8 @@ from __future__ import annotations
 
 import json
 import re
-from pathlib import Path
+import unicodedata
+from pathlib import Path, PurePosixPath
 from urllib.parse import urlsplit
 from typing import Any
 
@@ -30,6 +31,22 @@ def _validate_https_url(value: Any, context: str) -> None:
         raise ReleaseCatalogError(f"{context}: invalid HTTPS URL") from exc
     if parsed.scheme != "https" or not parsed.hostname or parsed.username is not None or parsed.password is not None:
         raise ReleaseCatalogError(f"{context}: URL must have a host and must not contain credentials")
+
+
+def _validate_asset_filename(value: Any, context: str) -> str:
+    """Accept a single portable filename, never a path or a control-bearing label."""
+    if (
+        not isinstance(value, str)
+        or not value
+        or value != value.strip()
+        or value in {".", ".."}
+        or any(character in value for character in ("/", "\\", ":"))
+        or any(unicodedata.category(character) in {"Cc", "Cf", "Cs"} for character in value)
+        or value != unicodedata.normalize("NFC", value)
+        or PurePosixPath(value).name != value
+    ):
+        raise ReleaseCatalogError(f"{context}: asset filename must be a safe single path component")
+    return value
 
 
 def default_release_dir() -> Path:
@@ -66,13 +83,14 @@ def validate_release_manifest(data: Any, source: str = "<memory>") -> dict[str, 
     if not isinstance(asset_list, list) or not asset_list:
         raise ReleaseCatalogError(f"{source}: assets must be a non-empty list")
     for entry in asset_list:
-        if not isinstance(entry, dict) or not isinstance(entry.get("filename"), str) or not entry["filename"]:
-            raise ReleaseCatalogError(f"{source}: every asset needs a filename")
+        if not isinstance(entry, dict):
+            raise ReleaseCatalogError(f"{source}: every asset must be an object")
+        filename = _validate_asset_filename(entry.get("filename"), source)
         digest = entry.get("sha256")
         if digest is not None and (not isinstance(digest, str) or not SHA256.fullmatch(digest)):
-            raise ReleaseCatalogError(f"{source}: invalid SHA-256 for {entry['filename']}")
+            raise ReleaseCatalogError(f"{source}: invalid SHA-256 for {filename}")
         if digest is None and not entry.get("sha256_policy"):
-            raise ReleaseCatalogError(f"{source}: missing checksum policy for {entry['filename']}")
+            raise ReleaseCatalogError(f"{source}: missing checksum policy for {filename}")
     return data
 
 
@@ -80,14 +98,25 @@ def default_history_dir() -> Path:
     return Path(__file__).resolve().parents[2] / "catalog" / "release-history"
 
 
+def _catalog_files(directory: Path, label: str):
+    if directory.is_symlink():
+        raise ReleaseCatalogError(f"{directory}: {label} directory must not be a symlink")
+    if not directory.is_dir():
+        return []
+    paths = []
+    for path in sorted(directory.rglob("*.json")):
+        if path.is_symlink():
+            raise ReleaseCatalogError(f"{path}: {label} manifest must not be a symlink")
+        paths.append(path)
+    return paths
+
+
 def load_release_history(history_dir: Path | None = None) -> list[dict[str, Any]]:
     """Load provider-indexed release history that is not yet an installable manifest."""
     directory = history_dir or default_history_dir()
-    if not directory.is_dir():
-        return []
     histories: list[dict[str, Any]] = []
     seen: set[str] = set()
-    for path in sorted(directory.rglob("*.json")):
+    for path in _catalog_files(directory, "release history"):
         try:
             data = json.loads(path.read_text(encoding="utf-8"))
         except (OSError, json.JSONDecodeError) as exc:
@@ -125,11 +154,9 @@ def load_release_history(history_dir: Path | None = None) -> list[dict[str, Any]
 
 def load_release_manifests(release_dir: Path | None = None) -> list[dict[str, Any]]:
     directory = release_dir or default_release_dir()
-    if not directory.is_dir():
-        return []
     manifests: list[dict[str, Any]] = []
     seen: set[tuple[str, str]] = set()
-    for path in sorted(directory.rglob("*.json")):
+    for path in _catalog_files(directory, "release"):
         try:
             data = json.loads(path.read_text(encoding="utf-8"))
         except (OSError, json.JSONDecodeError) as exc:
