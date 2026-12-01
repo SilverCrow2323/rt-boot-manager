@@ -148,4 +148,33 @@ class ReleaseManifestTests(unittest.TestCase):
             with self.assertRaisesRegex(ReleaseCatalogError, "regular file"):
                 load_release_manifests(root)
 
+
+    def test_release_manifest_rejects_case_colliding_asset_names(self):
+        base = {"schema_version": 1, "os_id": "example", "tag": "1.0", "channel": "stable",
+                "source": "https://example.test/releases/1", "device_family": "h700",
+                "device": "test-device", "installation_model": "full_image", "validation": {},
+                "assets": [{"filename": "Image.img", "sha256": "a" * 64},
+                           {"filename": "image.IMG", "sha256": "b" * 64}]}
+        with self.assertRaisesRegex(ReleaseCatalogError, "duplicate or case-colliding"):
+            validate_release_manifest(base)
+
+    def test_release_manifest_rejects_ambiguous_asset_fields(self):
+        base = {"schema_version": 1, "os_id": "example", "tag": "1.0", "channel": "stable",
+                "source": "https://example.test/releases/1", "device_family": "h700",
+                "device": "test-device", "installation_model": "full_image", "validation": {},
+                "asset": {"filename": "image.img", "sha256": "a" * 64},
+                "assets": [{"filename": "image.img", "sha256": "a" * 64}]}
+        with self.assertRaisesRegex(ReleaseCatalogError, "either asset or assets"):
+            validate_release_manifest(base)
+
+    def test_release_manifest_rejects_excessive_asset_count(self):
+        from rtbm.releases import MAX_RELEASE_ASSETS
+        base = {"schema_version": 1, "os_id": "example", "tag": "1.0", "channel": "stable",
+                "source": "https://example.test/releases/1", "device_family": "h700",
+                "device": "test-device", "installation_model": "full_image", "validation": {},
+                "assets": [{"filename": f"image-{index}.img", "sha256": "a" * 64}
+                           for index in range(MAX_RELEASE_ASSETS + 1)]}
+        with self.assertRaisesRegex(ReleaseCatalogError, "exceeds"):
+            validate_release_manifest(base)
+
 if __name__ == "__main__": unittest.main()
