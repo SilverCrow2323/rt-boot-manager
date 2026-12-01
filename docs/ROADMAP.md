@@ -128,3 +128,12 @@ Native multiboot remains experimental until the relevant release gates are compl
 - [x] Reject non-regular `*.json` entries before opening them, preventing a FIFO or other special file from blocking catalog loading.
 - [x] Add host regressions for a symlinked parent and a FIFO manifest entry.
 - [ ] Keep catalog validation separate from publisher authentication, checksum verification and physical boot validation.
+
+
+## 2026-12-01 — release asset-list integrity
+
+- [x] Reject manifests that ambiguously provide both `asset` and `assets`.
+- [x] Bound each release to 64 declared assets before catalogue use.
+- [x] Reject duplicate and case-colliding asset filenames before any download plan is built.
+- [x] Add host regressions for ambiguous fields, filename collisions and asset-count overflow.
+- [ ] Resolve exact upstream assets and verify downloaded bytes/checksums; metadata validation does not establish provider authenticity or bootability.
