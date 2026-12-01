@@ -177,4 +177,13 @@ class ReleaseManifestTests(unittest.TestCase):
         with self.assertRaisesRegex(ReleaseCatalogError, "exceeds"):
             validate_release_manifest(base)
 
+    def test_asset_filename_rejects_unicode_format_controls_and_non_nfc(self):
+        base = {"schema_version": 1, "os_id": "example", "tag": "1.0", "channel": "stable",
+                "source": "https://example.test/releases/1", "device_family": "h700",
+                "device": "test-device", "installation_model": "full_image", "validation": {},
+                "asset": {"filename": "image.img", "sha256": "a" * 64}}
+        for filename in ("image\u202e.gmi", "e\u0301.img"):
+            with self.subTest(filename=filename), self.assertRaises(ReleaseCatalogError):
+                validate_release_manifest({**base, "asset": {**base["asset"], "filename": filename}})
+
 if __name__ == "__main__": unittest.main()
