@@ -1,4 +1,5 @@
 import json
+import os
 import sys
 import tempfile
 import unittest
@@ -116,6 +117,35 @@ class ReleaseManifestTests(unittest.TestCase):
             except (OSError, NotImplementedError):
                 self.skipTest("symlink creation is not supported on this runner")
             with self.assertRaises(ReleaseCatalogError):
+                load_release_manifests(root)
+
+
+    def test_release_loader_rejects_symlinked_parent_component(self):
+        base = {"schema_version": 1, "os_id": "example", "tag": "1.0", "channel": "stable",
+                "source": "https://example.test/releases/1", "device_family": "h700",
+                "device": "test-device", "installation_model": "full_image", "validation": {},
+                "asset": {"filename": "image.img.gz", "sha256": "a" * 64}}
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            real = root / "real"
+            catalog = real / "catalog"
+            catalog.mkdir(parents=True)
+            (catalog / "manifest.json").write_text(json.dumps(base), encoding="utf-8")
+            alias = root / "alias"
+            try:
+                alias.symlink_to(real, target_is_directory=True)
+            except (OSError, NotImplementedError):
+                self.skipTest("directory symlinks are not supported on this runner")
+            with self.assertRaisesRegex(ReleaseCatalogError, "symlink component"):
+                load_release_manifests(alias / "catalog")
+
+    def test_release_loader_rejects_non_regular_json_entries(self):
+        if not hasattr(os, "mkfifo"):
+            self.skipTest("FIFO creation is not supported on this runner")
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            os.mkfifo(root / "pipe.json")
+            with self.assertRaisesRegex(ReleaseCatalogError, "regular file"):
                 load_release_manifests(root)
 
 if __name__ == "__main__": unittest.main()
