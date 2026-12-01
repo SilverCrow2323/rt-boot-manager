@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import re
+import stat
 import unicodedata
 from pathlib import Path, PurePosixPath
 from urllib.parse import urlsplit
@@ -99,14 +100,24 @@ def default_history_dir() -> Path:
 
 
 def _catalog_files(directory: Path, label: str):
-    if directory.is_symlink():
-        raise ReleaseCatalogError(f"{directory}: {label} directory must not be a symlink")
+    absolute = directory.absolute()
+    for component in reversed((absolute, *absolute.parents)):
+        if component.is_symlink():
+            raise ReleaseCatalogError(
+                f"{directory}: {label} catalog path contains a symlink component"
+            )
     if not directory.is_dir():
         return []
     paths = []
     for path in sorted(directory.rglob("*.json")):
         if path.is_symlink():
             raise ReleaseCatalogError(f"{path}: {label} manifest must not be a symlink")
+        try:
+            mode = path.lstat().st_mode
+        except OSError as exc:
+            raise ReleaseCatalogError(f"{path}: cannot inspect {label} manifest: {exc}") from exc
+        if not stat.S_ISREG(mode):
+            raise ReleaseCatalogError(f"{path}: {label} manifest must be a regular file")
         paths.append(path)
     return paths
 
