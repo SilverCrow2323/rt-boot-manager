@@ -67,7 +67,8 @@ class ReleaseManifestTests(unittest.TestCase):
                 "asset":{"filename":"image.img.gz","sha256":"a"*64}}
         self.assertEqual(validate_release_manifest(base)["source"], base["source"])
         for invalid in ("https://", "https:///release", "https://user:secret@example.test/release",
-                        "https://example.test:99999/release", "https://example.test/release\n"):
+                        "https://example.test:99999/release", "https://example.test/release\n",
+                        "https://example.test/release\u202e"):
             with self.subTest(source=invalid), self.assertRaises(ReleaseCatalogError):
                 validate_release_manifest({**base, "source": invalid})
 
