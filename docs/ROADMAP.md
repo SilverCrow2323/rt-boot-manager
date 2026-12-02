@@ -168,3 +168,11 @@ Native multiboot remains experimental until the relevant release gates are compl
 - [x] Require a safe, distinct sidecar filename for the sidecar policy and reject unknown policy strings or contradictory metadata.
 - [x] Add regression coverage for valid legacy metadata, unknown/type-invalid policies, missing sidecars and unsafe sidecar names.
 - [ ] Resolve and verify actual upstream sidecar bytes for legacy images; local SHA-256 calculation must be stored and rechecked before installation. Metadata validation does not establish image integrity.
+
+
+## 2026-12-02 — bounded release catalogue enumeration
+
+- [x] Limit each release/history catalogue directory to 256 JSON manifests before parsing individual files.
+- [x] Fail with a contextual catalogue error when the limit is exceeded instead of collecting an unbounded path list.
+- [x] Add a host regression that exceeds the manifest-count budget and verifies early rejection.
+- [ ] Keep provider URL resolution, downloaded asset checksum verification and RG35XX H boot/recovery testing as separate gates.
