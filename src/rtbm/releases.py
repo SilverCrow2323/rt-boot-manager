@@ -12,6 +12,7 @@ from typing import Any
 
 SHA256 = re.compile(r"^[0-9a-f]{64}$")
 MAX_RELEASE_ASSETS = 64
+MAX_CATALOG_JSON_BYTES = 1024 * 1024
 CHECKSUM_POLICIES = frozenset({
     "download_upstream_sidecar_and_verify_or_calculate_local_sha256",
     "calculate_on_download_and_store_local_verification",
@@ -126,6 +127,23 @@ def validate_release_manifest(data: Any, source: str = "<memory>") -> dict[str, 
     return data
 
 
+def _read_catalog_json(path: Path, label: str) -> Any:
+    """Read one bounded UTF-8 catalogue document before parsing it."""
+    try:
+        with path.open("rb") as stream:
+            payload = stream.read(MAX_CATALOG_JSON_BYTES + 1)
+    except OSError as exc:
+        raise ReleaseCatalogError(f"{path}: cannot read {label} JSON: {exc}") from exc
+    if len(payload) > MAX_CATALOG_JSON_BYTES:
+        raise ReleaseCatalogError(
+            f"{path}: {label} JSON exceeds {MAX_CATALOG_JSON_BYTES}-byte limit"
+        )
+    try:
+        return json.loads(payload.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise ReleaseCatalogError(f"{path}: cannot decode {label} JSON: {exc}") from exc
+
+
 def default_history_dir() -> Path:
     return Path(__file__).resolve().parents[2] / "catalog" / "release-history"
 
@@ -159,10 +177,7 @@ def load_release_history(history_dir: Path | None = None) -> list[dict[str, Any]
     histories: list[dict[str, Any]] = []
     seen: set[str] = set()
     for path in _catalog_files(directory, "release history"):
-        try:
-            data = json.loads(path.read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError) as exc:
-            raise ReleaseCatalogError(f"{path}: cannot read history JSON: {exc}") from exc
+        data = _read_catalog_json(path, "release history")
         if not isinstance(data, dict) or type(data.get("schema_version")) is not int or data["schema_version"] != 1:
             raise ReleaseCatalogError(f"{path}: invalid release history schema")
         os_id = data.get("os_id")
@@ -213,10 +228,7 @@ def load_release_manifests(release_dir: Path | None = None) -> list[dict[str, An
     manifests: list[dict[str, Any]] = []
     seen: set[tuple[str, str]] = set()
     for path in _catalog_files(directory, "release"):
-        try:
-            data = json.loads(path.read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError) as exc:
-            raise ReleaseCatalogError(f"{path}: cannot read JSON: {exc}") from exc
+        data = _read_catalog_json(path, "release")
         manifest = validate_release_manifest(data, str(path.relative_to(directory)))
         key = (manifest["os_id"], manifest["tag"])
         if key in seen:
