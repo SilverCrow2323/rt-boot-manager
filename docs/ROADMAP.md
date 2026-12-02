@@ -151,3 +151,11 @@ Native multiboot remains experimental until the relevant release gates are compl
 - [x] Reject Unicode format and surrogate control categories in release and history source URLs, in addition to ASCII controls and whitespace.
 - [x] Add a regression for a right-to-left override embedded in an HTTPS URL.
 - [ ] Keep provider identity, asset digest verification and physical RG35XX H boot/recovery validation as separate release gates.
+
+
+## 2026-12-02 — release manifest identity validation
+
+- [x] Require exact integer schema versions; reject booleans and malformed enum types without leaking Python type errors.
+- [x] Validate OS, device-family and device identifiers as bounded lowercase slugs, and release tags as bounded portable identifiers.
+- [x] Add malformed-type, traversal-like identifier and control-character regression cases.
+- [ ] Resolve muOS provider assets and verify downloaded bytes; keep physical H700 board, RAM, panel and recovery validation as independent release gates.
