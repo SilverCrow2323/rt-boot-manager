@@ -150,31 +150,45 @@ def load_release_history(history_dir: Path | None = None) -> list[dict[str, Any]
             data = json.loads(path.read_text(encoding="utf-8"))
         except (OSError, json.JSONDecodeError) as exc:
             raise ReleaseCatalogError(f"{path}: cannot read history JSON: {exc}") from exc
-        if not isinstance(data, dict) or data.get("schema_version") != 1:
+        if not isinstance(data, dict) or type(data.get("schema_version")) is not int or data["schema_version"] != 1:
             raise ReleaseCatalogError(f"{path}: invalid release history schema")
         os_id = data.get("os_id")
-        if not isinstance(os_id, str) or not os_id or os_id in seen:
+        if not isinstance(os_id, str) or not OS_ID_RE.fullmatch(os_id) or os_id in seen:
             raise ReleaseCatalogError(f"{path}: invalid or duplicate history os_id")
         _validate_https_url(data.get("source"), f"{path}: history source")
         current = data.get("current")
         archived = data.get("archived")
-        if not isinstance(current, dict) or not isinstance(current.get("tag"), str):
-            raise ReleaseCatalogError(f"{path}: history needs a current release tag")
+        if not isinstance(current, dict):
+            raise ReleaseCatalogError(f"{path}: history needs a current release object")
+        current_tag = current.get("tag")
+        _validate_identifier(current_tag, TAG_RE, f"{path}: current release tag")
+        current_channel = current.get("channel")
+        if not isinstance(current_channel, str) or current_channel not in {"stable", "legacy", "beta", "nightly"}:
+            raise ReleaseCatalogError(f"{path}: invalid current release channel")
+        _validate_https_url(current.get("release_page"), f"{path}: current release page")
+        current_digest = current.get("sha256")
+        if current_digest is not None and (not isinstance(current_digest, str) or not SHA256.fullmatch(current_digest)):
+            raise ReleaseCatalogError(f"{path}: invalid current release SHA-256")
         if not isinstance(archived, list):
             raise ReleaseCatalogError(f"{path}: archived releases must be a list")
-        tags = {current["tag"]}
+        tags = {current_tag}
         for entry in archived:
             if not isinstance(entry, dict):
                 raise ReleaseCatalogError(f"{path}: archived release entry must be an object")
             tag = entry.get("tag")
-            page = entry.get("release_page")
-            if not isinstance(tag, str) or not tag or tag in tags:
+            _validate_identifier(tag, TAG_RE, f"{path}: archived release tag")
+            if tag in tags:
                 raise ReleaseCatalogError(f"{path}: invalid or duplicate archived release tag")
-            _validate_https_url(page, f"{path}: archived release page")
+            channel = entry.get("channel")
+            if channel is not None and (not isinstance(channel, str) or channel not in {"stable", "legacy", "beta", "nightly"}):
+                raise ReleaseCatalogError(f"{path}: invalid archived release channel for {tag}")
+            _validate_https_url(entry.get("release_page"), f"{path}: archived release page for {tag}")
             if entry.get("sha256") is not None and (
                 not isinstance(entry["sha256"], str) or not SHA256.fullmatch(entry["sha256"])
             ):
                 raise ReleaseCatalogError(f"{path}: invalid archived release SHA-256")
+            if entry.get("asset_state") is not None and not isinstance(entry["asset_state"], str):
+                raise ReleaseCatalogError(f"{path}: invalid archived asset state for {tag}")
             tags.add(tag)
         seen.add(os_id)
         histories.append(data)
