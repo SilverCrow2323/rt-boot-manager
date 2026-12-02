@@ -253,3 +253,12 @@ if __name__ == "__main__": unittest.main()
         for asset in invalid_assets:
             with self.subTest(asset=asset), self.assertRaises(ReleaseCatalogError):
                 validate_release_manifest({**base, "asset": asset})
+
+
+    def test_local_checksum_policy_does_not_require_an_upstream_sidecar(self):
+        base = {"schema_version": 1, "os_id": "example", "tag": "1.0", "channel": "stable",
+                "source": "https://example.test/releases/1", "device_family": "h700",
+                "device": "rg35xx-h", "installation_model": "full_image", "validation": {},
+                "asset": {"filename": "image.img.gz", "sha256": None,
+                          "sha256_policy": "calculate_on_download_and_store_local_verification"}}
+        self.assertEqual(validate_release_manifest(base)["asset"]["sha256"], None)
