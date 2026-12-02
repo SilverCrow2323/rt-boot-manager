@@ -72,6 +72,20 @@ class ReleaseManifestTests(unittest.TestCase):
             with self.subTest(source=invalid), self.assertRaises(ReleaseCatalogError):
                 validate_release_manifest({**base, "source": invalid})
 
+    def test_release_manifest_rejects_malformed_identity_and_enum_types(self):
+        base = {"schema_version": 1, "os_id": "example", "tag": "1.0", "channel": "stable",
+                "source": "https://example.test/releases/1", "device_family": "h700",
+                "device": "rg35xx-h", "installation_model": "full_image", "validation": {},
+                "asset": {"filename": "image.img.gz", "sha256": "a" * 64}}
+        invalid = (
+            ("schema_version", True), ("os_id", "../rocknix"), ("tag", "2026\n"),
+            ("channel", []), ("device_family", []), ("device", "../h700"),
+            ("installation_model", []),
+        )
+        for field, value in invalid:
+            with self.subTest(field=field, value=value), self.assertRaises(ReleaseCatalogError):
+                validate_release_manifest({**base, field: value})
+
     def test_release_history_source_uses_the_strict_https_validator(self):
         history = {"schema_version": 1, "os_id": "muos", "source": "https:///missing-host",
                    "current": {"tag": "1.0"}, "archived": []}
