@@ -12,6 +12,9 @@ from typing import Any
 
 SHA256 = re.compile(r"^[0-9a-f]{64}$")
 MAX_RELEASE_ASSETS = 64
+OS_ID_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,31}$")
+DEVICE_ID_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,63}$")
+TAG_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$")
 
 
 class ReleaseCatalogError(ValueError):
@@ -55,6 +58,11 @@ def default_release_dir() -> Path:
     return Path(__file__).resolve().parents[2] / "catalog" / "releases"
 
 
+def _validate_identifier(value: Any, pattern: re.Pattern[str], context: str) -> None:
+    if not isinstance(value, str) or not pattern.fullmatch(value):
+        raise ReleaseCatalogError(f"{context}: invalid identifier")
+
+
 def validate_release_manifest(data: Any, source: str = "<memory>") -> dict[str, Any]:
     if not isinstance(data, dict):
         raise ReleaseCatalogError(f"{source}: release manifest must be an object")
@@ -62,17 +70,17 @@ def validate_release_manifest(data: Any, source: str = "<memory>") -> dict[str, 
     missing = sorted(required - data.keys())
     if missing:
         raise ReleaseCatalogError(f"{source}: missing fields: {', '.join(missing)}")
-    if data["schema_version"] != 1:
+    if type(data["schema_version"]) is not int or data["schema_version"] != 1:
         raise ReleaseCatalogError(f"{source}: unsupported schema_version")
-    if not isinstance(data["os_id"], str) or not data["os_id"]:
-        raise ReleaseCatalogError(f"{source}: invalid os_id")
-    if not isinstance(data["tag"], str) or not data["tag"]:
-        raise ReleaseCatalogError(f"{source}: invalid tag")
-    if data["channel"] not in {"stable", "legacy", "beta", "nightly"}:
+    _validate_identifier(data["os_id"], OS_ID_RE, f"{source}: os_id")
+    _validate_identifier(data["tag"], TAG_RE, f"{source}: tag")
+    _validate_identifier(data["device_family"], DEVICE_ID_RE, f"{source}: device_family")
+    _validate_identifier(data["device"], DEVICE_ID_RE, f"{source}: device")
+    if not isinstance(data["channel"], str) or data["channel"] not in {"stable", "legacy", "beta", "nightly"}:
         raise ReleaseCatalogError(f"{source}: invalid channel")
     release_source = data["source"]
     _validate_https_url(release_source, f"{source}: source")
-    if data["installation_model"] not in {"full_image", "delta_update", "rootfs_bundle", "manual"}:
+    if not isinstance(data["installation_model"], str) or data["installation_model"] not in {"full_image", "delta_update", "rootfs_bundle", "manual"}:
         raise ReleaseCatalogError(f"{source}: invalid installation_model")
     if not isinstance(data["validation"], dict):
         raise ReleaseCatalogError(f"{source}: validation block must be an object")
