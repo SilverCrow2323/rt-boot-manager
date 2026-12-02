@@ -294,3 +294,36 @@ class CatalogDocumentBudgetTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class StrictCatalogJsonTests(unittest.TestCase):
+    def test_asset_filename_is_limited_by_utf8_bytes(self):
+        base = {"schema_version": 1, "os_id": "example", "tag": "1.0", "channel": "stable",
+                "source": "https://example.test/releases/1", "device_family": "h700",
+                "device": "rg35xx-h", "installation_model": "full_image", "validation": {},
+                "asset": {"filename": "a" * 255, "sha256": "a" * 64}}
+        self.assertEqual(validate_release_manifest(base)["asset"]["filename"], "a" * 255)
+        with self.assertRaisesRegex(ReleaseCatalogError, "safe single path component"):
+            validate_release_manifest({**base, "asset": {**base["asset"], "filename": "a" * 256}})
+
+    def test_release_catalog_rejects_duplicate_json_keys_at_root_and_nested_levels(self):
+        payloads = (
+            '{"schema_version": 1, "schema_version": 1}',
+            '{"schema_version": 1, "asset": {"filename": "safe.img", "filename": "other.img"}}',
+        )
+        for payload in payloads:
+            with self.subTest(payload=payload), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                (root / "manifest.json").write_text(payload, encoding="utf-8")
+                with self.assertRaisesRegex(ReleaseCatalogError, "duplicate JSON object key"):
+                    load_release_manifests(root)
+
+    def test_release_history_rejects_duplicate_nested_json_keys(self):
+        payload = '{"schema_version": 1, "os_id": "muos", "source": "https://example.test/archive", "current": {"tag": "1.0", "tag": "2.0"}, "archived": []}'
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "history.json").write_text(payload, encoding="utf-8")
+            with self.assertRaisesRegex(ReleaseCatalogError, "duplicate JSON object key"):
+                load_release_history(root)
+
+
