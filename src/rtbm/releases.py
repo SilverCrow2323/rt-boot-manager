@@ -12,6 +12,7 @@ from typing import Any
 
 SHA256 = re.compile(r"^[0-9a-f]{64}$")
 MAX_RELEASE_ASSETS = 64
+MAX_ASSET_FILENAME_BYTES = 255
 MAX_CATALOG_JSON_BYTES = 1024 * 1024
 MAX_CATALOG_FILES = 256
 CHECKSUM_POLICIES = frozenset({
@@ -25,6 +26,16 @@ TAG_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$")
 
 class ReleaseCatalogError(ValueError):
     """An OS release manifest is invalid."""
+
+
+def _unique_json_object(pairs):
+    """Build a JSON object while rejecting duplicate keys at every depth."""
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError(f"duplicate JSON object key: {key}")
+        result[key] = value
+    return result
 
 
 def _validate_https_url(value: Any, context: str) -> None:
@@ -54,6 +65,7 @@ def _validate_asset_filename(value: Any, context: str) -> str:
         or any(character in value for character in ("/", "\\", ":"))
         or any(unicodedata.category(character) in {"Cc", "Cf", "Cs"} for character in value)
         or value != unicodedata.normalize("NFC", value)
+        or len(value.encode("utf-8")) > MAX_ASSET_FILENAME_BYTES
         or PurePosixPath(value).name != value
     ):
         raise ReleaseCatalogError(f"{context}: asset filename must be a safe single path component")
@@ -140,8 +152,8 @@ def _read_catalog_json(path: Path, label: str) -> Any:
             f"{path}: {label} JSON exceeds {MAX_CATALOG_JSON_BYTES}-byte limit"
         )
     try:
-        return json.loads(payload.decode("utf-8"))
-    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        return json.loads(payload.decode("utf-8"), object_pairs_hook=_unique_json_object)
+    except (UnicodeDecodeError, ValueError) as exc:
         raise ReleaseCatalogError(f"{path}: cannot decode {label} JSON: {exc}") from exc
 
 
