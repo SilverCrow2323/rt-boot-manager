@@ -263,6 +263,18 @@ class ChecksumPolicyTests(unittest.TestCase):
         self.assertIsNone(validate_release_manifest(base)["asset"]["sha256"])
 
 
+    def test_release_catalog_rejects_excessive_manifest_count_before_loading(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            for index in range(release_module.MAX_CATALOG_FILES + 1):
+                (root / f"manifest-{index:03d}.json").write_text("{}", encoding="utf-8")
+            with self.assertRaisesRegex(
+                ReleaseCatalogError,
+                f"catalog exceeds {release_module.MAX_CATALOG_FILES} JSON files",
+            ):
+                load_release_manifests(root)
+
+
 if __name__ == "__main__":
     unittest.main()
 
