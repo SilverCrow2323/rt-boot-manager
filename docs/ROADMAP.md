@@ -160,3 +160,11 @@ Native multiboot remains experimental until the relevant release gates are compl
 - [x] Validate OS, device-family and device identifiers as bounded lowercase slugs, and release tags as bounded portable identifiers.
 - [x] Add malformed-type, traversal-like identifier and control-character regression cases.
 - [ ] Resolve muOS provider assets and verify downloaded bytes; keep physical H700 board, RAM, panel and recovery validation as independent release gates.
+
+
+## 2026-12-02 — explicit legacy checksum policy
+
+- [x] Restrict checksum-less legacy assets to the documented upstream-sidecar/local-SHA-256 verification policy.
+- [x] Require a safe, distinct sidecar filename; reject unknown policy strings and path-like sidecar values.
+- [x] Add regression coverage for valid legacy metadata, unknown/type-invalid policies, missing sidecars and unsafe sidecar names.
+- [ ] Resolve and verify actual upstream sidecar bytes for each legacy image; metadata validation does not establish image integrity.
