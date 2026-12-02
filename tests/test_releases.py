@@ -201,4 +201,35 @@ class ReleaseManifestTests(unittest.TestCase):
             with self.subTest(filename=filename), self.assertRaises(ReleaseCatalogError):
                 validate_release_manifest({**base, "asset": {**base["asset"], "filename": filename}})
 
+    def test_current_history_page_requires_valid_https_url_and_channel(self):
+        base = {"schema_version": 1, "os_id": "muos", "source": "https://example.test/archive",
+                "current": {"tag": "2606.0", "channel": "stable",
+                            "release_page": "https://example.test/releases/2606.0"},
+                "archived": []}
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "muos.json"
+            path.write_text(json.dumps(base), encoding="utf-8")
+            self.assertEqual(load_release_history(Path(directory))[0]["current"]["tag"], "2606.0")
+            for invalid in (
+                {**base, "current": {**base["current"], "release_page": "https:///missing-host"}},
+                {**base, "current": {**base["current"], "release_page": "https://user:pass@example.test/release"}},
+                {**base, "current": {**base["current"], "channel": "preview"}},
+                {**base, "current": {**base["current"], "tag": "../2606.0"}},
+            ):
+                path.write_text(json.dumps(invalid), encoding="utf-8")
+                with self.subTest(current=invalid["current"]), self.assertRaises(ReleaseCatalogError):
+                    load_release_history(Path(directory))
+
+    def test_history_schema_rejects_boolean_version_and_invalid_os_id(self):
+        base = {"schema_version": 1, "os_id": "muos", "source": "https://example.test/archive",
+                "current": {"tag": "2606.0", "channel": "stable",
+                            "release_page": "https://example.test/releases/2606.0"},
+                "archived": []}
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "muos.json"
+            for invalid in ({**base, "schema_version": True}, {**base, "os_id": "../muos"}):
+                path.write_text(json.dumps(invalid), encoding="utf-8")
+                with self.subTest(schema=invalid["schema_version"], os_id=invalid["os_id"]), self.assertRaises(ReleaseCatalogError):
+                    load_release_history(Path(directory))
+
 if __name__ == "__main__": unittest.main()
