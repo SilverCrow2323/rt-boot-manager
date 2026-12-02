@@ -275,10 +275,6 @@ class ChecksumPolicyTests(unittest.TestCase):
                 load_release_manifests(root)
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class CatalogDocumentBudgetTests(unittest.TestCase):
     def test_release_history_rejects_oversized_json_before_parsing(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -295,3 +291,6 @@ class CatalogDocumentBudgetTests(unittest.TestCase):
             with unittest.mock.patch.object(release_module, "MAX_CATALOG_JSON_BYTES", 32):
                 with self.assertRaisesRegex(ReleaseCatalogError, "exceeds 32-byte limit"):
                     load_release_manifests(Path(directory))
+
+if __name__ == "__main__":
+    unittest.main()
