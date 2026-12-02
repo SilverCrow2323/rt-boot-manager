@@ -12,6 +12,7 @@ from typing import Any
 
 SHA256 = re.compile(r"^[0-9a-f]{64}$")
 MAX_RELEASE_ASSETS = 64
+CHECKSUM_POLICIES = frozenset({"download_upstream_sidecar_and_verify_or_calculate_local_sha256"})
 OS_ID_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,31}$")
 DEVICE_ID_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,63}$")
 TAG_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$")
@@ -106,10 +107,16 @@ def validate_release_manifest(data: Any, source: str = "<memory>") -> dict[str, 
             raise ReleaseCatalogError(f"{source}: duplicate or case-colliding asset filename: {filename}")
         seen_filenames.add(folded_filename)
         digest = entry.get("sha256")
-        if digest is not None and (not isinstance(digest, str) or not SHA256.fullmatch(digest)):
-            raise ReleaseCatalogError(f"{source}: invalid SHA-256 for {filename}")
-        if digest is None and not entry.get("sha256_policy"):
-            raise ReleaseCatalogError(f"{source}: missing checksum policy for {filename}")
+        if digest is not None:
+            if not isinstance(digest, str) or not SHA256.fullmatch(digest):
+                raise ReleaseCatalogError(f"{source}: invalid SHA-256 for {filename}")
+        else:
+            policy = entry.get("sha256_policy")
+            if not isinstance(policy, str) or policy not in CHECKSUM_POLICIES:
+                raise ReleaseCatalogError(f"{source}: unsupported or missing checksum policy for {filename}")
+            sidecar = _validate_asset_filename(entry.get("checksum_sidecar"), f"{source}: checksum sidecar")
+            if sidecar.casefold() == filename.casefold():
+                raise ReleaseCatalogError(f"{source}: checksum sidecar must differ from the image filename")
     return data
 
 
