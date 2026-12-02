@@ -13,6 +13,7 @@ from typing import Any
 SHA256 = re.compile(r"^[0-9a-f]{64}$")
 MAX_RELEASE_ASSETS = 64
 MAX_CATALOG_JSON_BYTES = 1024 * 1024
+MAX_CATALOG_FILES = 256
 CHECKSUM_POLICIES = frozenset({
     "download_upstream_sidecar_and_verify_or_calculate_local_sha256",
     "calculate_on_download_and_store_local_verification",
@@ -159,6 +160,10 @@ def _catalog_files(directory: Path, label: str):
         return []
     paths = []
     for path in sorted(directory.rglob("*.json")):
+        if len(paths) >= MAX_CATALOG_FILES:
+            raise ReleaseCatalogError(
+                f"{directory}: {label} catalog exceeds {MAX_CATALOG_FILES} JSON files"
+            )
         if path.is_symlink():
             raise ReleaseCatalogError(f"{path}: {label} manifest must not be a symlink")
         try:
