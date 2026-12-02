@@ -9,6 +9,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
 from rtbm.releases import ReleaseCatalogError, load_release_history, load_release_manifests, validate_release_manifest
+import rtbm.releases as release_module
 
 class ReleaseManifestTests(unittest.TestCase):
     def test_release_catalog_loads_all_verified_and_legacy_manifests(self):
@@ -263,3 +264,21 @@ class ChecksumPolicyTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class CatalogDocumentBudgetTests(unittest.TestCase):
+    def test_release_history_rejects_oversized_json_before_parsing(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "history.json"
+            path.write_bytes(b'{"payload":"' + b"x" * 64 + b'"}')
+            with unittest.mock.patch.object(release_module, "MAX_CATALOG_JSON_BYTES", 32):
+                with self.assertRaisesRegex(ReleaseCatalogError, "exceeds 32-byte limit"):
+                    load_release_history(Path(directory))
+
+    def test_release_manifest_rejects_oversized_json_before_parsing(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "release.json"
+            path.write_bytes(b'{"payload":"' + b"x" * 64 + b'"}')
+            with unittest.mock.patch.object(release_module, "MAX_CATALOG_JSON_BYTES", 32):
+                with self.assertRaisesRegex(ReleaseCatalogError, "exceeds 32-byte limit"):
+                    load_release_manifests(Path(directory))
