@@ -292,6 +292,41 @@ class CatalogDocumentBudgetTests(unittest.TestCase):
                 with self.assertRaisesRegex(ReleaseCatalogError, "exceeds 32-byte limit"):
                     load_release_manifests(Path(directory))
 
+
+
+class UnicodeAssetFilenameBoundaryTests(unittest.TestCase):
+    def _base(self, filenames):
+        return {
+            "schema_version": 1,
+            "os_id": "example",
+            "tag": "1.0",
+            "channel": "stable",
+            "source": "https://example.test/releases/1",
+            "device_family": "h700",
+            "device": "rg35xx-h",
+            "installation_model": "full_image",
+            "validation": {},
+            "assets": [
+                {"filename": name, "sha256": ("%064x" % (index + 1))}
+                for index, name in enumerate(filenames)
+            ],
+        }
+
+    def test_asset_filename_uses_utf8_byte_boundary(self):
+        accepted = "é" * 127 + "a"  # 255 UTF-8 bytes
+        self.assertEqual(
+            validate_release_manifest(self._base([accepted]))["assets"][0]["filename"],
+            accepted,
+        )
+        rejected = "é" * 128  # 256 UTF-8 bytes
+        with self.assertRaisesRegex(ReleaseCatalogError, "safe single path component"):
+            validate_release_manifest(self._base([rejected]))
+
+    def test_asset_filenames_use_unicode_casefold_for_collisions(self):
+        with self.assertRaisesRegex(ReleaseCatalogError, "duplicate or case-colliding"):
+            validate_release_manifest(self._base(["Straße.img", "STRASSE.IMG"]))
+
+
 if __name__ == "__main__":
     unittest.main()
 
