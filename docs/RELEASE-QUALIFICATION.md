@@ -49,3 +49,10 @@ No physical boot, write, backup restoration or recovery result may be inferred f
 ## Release target
 
 The next version remains **unassigned** until the release owner approves a version and the H700 evidence is complete. Do not create a tag or publish an image from this branch. Existing release tags remain unchanged.
+
+
+## Unicode filename qualification
+
+- Asset filename limits are measured in UTF-8 bytes, not Unicode code points; 255 bytes is accepted and 256 bytes is rejected.
+- Duplicate detection uses Unicode case-folding so names such as Straße.img and STRASSE.IMG cannot collide on a case-insensitive target filesystem.
+- The host suite must include both boundary regressions before release-catalog qualification is complete.
