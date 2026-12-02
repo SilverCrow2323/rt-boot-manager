@@ -176,3 +176,11 @@ Native multiboot remains experimental until the relevant release gates are compl
 - [x] Fail with a contextual catalogue error when the limit is exceeded instead of collecting an unbounded path list.
 - [x] Add a host regression that exceeds the manifest-count budget and verifies early rejection.
 - [ ] Keep provider URL resolution, downloaded asset checksum verification and RG35XX H boot/recovery testing as separate gates.
+
+
+## 2026-12-02 — bounded asset names and unambiguous JSON
+
+- [x] Reject release asset filenames longer than 255 UTF-8 bytes before any download plan is built.
+- [x] Reject duplicate JSON object keys at every nesting level for both install manifests and release-history documents; last-key-wins parsing is no longer accepted.
+- [x] Add boundary and root/nested duplicate-key regression fixtures for both catalogue loaders.
+- [ ] Resolve and verify upstream asset bytes and checksum sidecars; complete physical RG35XX H/H700 boot and recovery qualification separately.
