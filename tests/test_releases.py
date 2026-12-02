@@ -233,3 +233,23 @@ class ReleaseManifestTests(unittest.TestCase):
                     load_release_history(Path(directory))
 
 if __name__ == "__main__": unittest.main()
+
+
+    def test_legacy_checksum_policy_requires_known_policy_and_safe_sidecar(self):
+        base = {"schema_version": 1, "os_id": "example", "tag": "1.0", "channel": "legacy",
+                "source": "https://example.test/releases/1", "device_family": "h700",
+                "device": "rg35xx-h", "installation_model": "full_image", "validation": {},
+                "asset": {"filename": "image.img.gz", "sha256": None,
+                          "sha256_policy": "download_upstream_sidecar_and_verify_or_calculate_local_sha256",
+                          "checksum_sidecar": "image.img.gz.sha256"}}
+        self.assertEqual(validate_release_manifest(base)["asset"]["checksum_sidecar"], "image.img.gz.sha256")
+        invalid_assets = (
+            {**base["asset"], "sha256_policy": "trust-upstream"},
+            {**base["asset"], "sha256_policy": []},
+            {**base["asset"], "checksum_sidecar": "../image.sha256"},
+            {**base["asset"], "checksum_sidecar": "image.img.gz"},
+            {key: value for key, value in base["asset"].items() if key != "checksum_sidecar"},
+        )
+        for asset in invalid_assets:
+            with self.subTest(asset=asset), self.assertRaises(ReleaseCatalogError):
+                validate_release_manifest({**base, "asset": asset})
