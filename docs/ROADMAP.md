@@ -162,9 +162,9 @@ Native multiboot remains experimental until the relevant release gates are compl
 - [ ] Resolve muOS provider assets and verify downloaded bytes; keep physical H700 board, RAM, panel and recovery validation as independent release gates.
 
 
-## 2026-12-02 — explicit legacy checksum policy
+## 2026-12-02 — explicit checksum-less asset policies
 
-- [x] Restrict checksum-less legacy assets to the documented upstream-sidecar/local-SHA-256 verification policy.
-- [x] Require a safe, distinct sidecar filename; reject unknown policy strings and path-like sidecar values.
+- [x] Restrict checksum-less assets to two documented policies: upstream sidecar verification or local SHA-256 calculation on download.
+- [x] Require a safe, distinct sidecar filename for the sidecar policy and reject unknown policy strings or contradictory metadata.
 - [x] Add regression coverage for valid legacy metadata, unknown/type-invalid policies, missing sidecars and unsafe sidecar names.
-- [ ] Resolve and verify actual upstream sidecar bytes for each legacy image; metadata validation does not establish image integrity.
+- [ ] Resolve and verify actual upstream sidecar bytes for legacy images; local SHA-256 calculation must be stored and rechecked before installation. Metadata validation does not establish image integrity.
