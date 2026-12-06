@@ -62,4 +62,21 @@ class ReleaseManifestTests(unittest.TestCase):
         manifest = {"schema_version":1,"os_id":"example","tag":"1.0","channel":"stable","source":"https://example.com/release","device_family":"h700","device":"test-device","installation_model":"full_image","validation":{},"asset":{"filename":"image.img.gz","sha256":None}}
         with self.assertRaises(ReleaseCatalogError): validate_release_manifest(manifest)
 
+    def test_asset_filename_rejects_path_traversal_and_windows_separators(self):
+        base = {"schema_version":1,"os_id":"example","tag":"1.0","channel":"stable","source":"https://example.com/release","device_family":"h700","device":"test-device","installation_model":"full_image","validation":{},"asset":{"filename":"image.img.gz","sha256":"a"*64}}
+        for filename in ("../image.img.gz", r"..\\image.img.gz", "/tmp/image.img.gz", ".", ".."):
+            with self.subTest(filename=filename):
+                candidate = {**base, "asset": {**base["asset"], "filename": filename}}
+                with self.assertRaises(ReleaseCatalogError):
+                    validate_release_manifest(candidate)
+
+    def test_checksum_policy_must_be_a_non_empty_string(self):
+        base = {"schema_version":1,"os_id":"example","tag":"1.0","channel":"legacy","source":"https://example.com/release","device_family":"h700","device":"test-device","installation_model":"full_image","validation":{},"asset":{"filename":"image.img.gz","sha256":None,"sha256_policy":"verify-local-sidecar"}}
+        validate_release_manifest(base)
+        for policy in (None, "", "   ", [], {}):
+            with self.subTest(policy=policy):
+                candidate = {**base, "asset": {**base["asset"], "sha256_policy": policy}}
+                with self.assertRaises(ReleaseCatalogError):
+                    validate_release_manifest(candidate)
+
 if __name__ == "__main__": unittest.main()
