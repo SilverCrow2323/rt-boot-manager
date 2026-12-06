@@ -50,11 +50,18 @@ def validate_release_manifest(data: Any, source: str = "<memory>") -> dict[str, 
     for entry in asset_list:
         if not isinstance(entry, dict) or not isinstance(entry.get("filename"), str) or not entry["filename"]:
             raise ReleaseCatalogError(f"{source}: every asset needs a filename")
+        filename = entry["filename"]
+        # Asset names are later joined to a controlled download/cache directory.
+        # Reject path components on every host OS, including Windows separators.
+        if filename in {".", ".."} or "/" in filename or "\\\\" in filename or any(ord(ch) < 32 for ch in filename):
+            raise ReleaseCatalogError(f"{source}: unsafe asset filename {filename!r}")
         digest = entry.get("sha256")
         if digest is not None and (not isinstance(digest, str) or not SHA256.fullmatch(digest)):
-            raise ReleaseCatalogError(f"{source}: invalid SHA-256 for {entry['filename']}")
-        if digest is None and not entry.get("sha256_policy"):
-            raise ReleaseCatalogError(f"{source}: missing checksum policy for {entry['filename']}")
+            raise ReleaseCatalogError(f"{source}: invalid SHA-256 for {filename}")
+        if digest is None:
+            policy = entry.get("sha256_policy")
+            if not isinstance(policy, str) or not policy.strip():
+                raise ReleaseCatalogError(f"{source}: missing checksum policy for {filename}")
     return data
 
 
