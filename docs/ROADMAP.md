@@ -26,6 +26,8 @@ This roadmap distinguishes implemented host-side foundations from unvalidated de
 - [x] Index the 15 archived muOS releases without inventing provider URLs, image filenames or checksums.
 - [x] Generate one native release table from stable manifests and separate history indexes.
 - [ ] Resolve and verify exact muOS archive downloads for RG35XX H.
+- [x] Reject asset filenames containing path traversal, absolute paths or control characters before they can reach a download/cache path.
+- [x] Require checksum fallback policies to be non-empty strings when a manifest intentionally omits a digest.
 - [ ] Verify KNULLI legacy checksum sidecars against downloaded images.
 - [ ] Build upstream release resolver with signed-source / asset / checksum verification.
 - [ ] Probe RG35XX H RAM variant and panel/PCB revision on physical hardware.
